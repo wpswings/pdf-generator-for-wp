@@ -1,0 +1,31 @@
+# Rules live in the central config (wp-dev-env/quality/phpstan/wpswings.neon).
+# Existing findings are in phpstan-baseline.neon; raise the level as the baseline shrinks.
+includes:
+    - /opt/wpenv-tools/phpstan/wpswings.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    phpVersion: 70400
+    paths:
+        - .
+    excludePaths:
+        analyse:
+            # Bundled third-party code.
+            - package/lib
+            # Errors no baseline can hold (a parent class from another plugin, e.g. Elementor, has no stubs).
+            - Elementor/Elementor/class-elementor-widget-wps-x.php
+            - Elementor/class-elementor-widget-wps-ai-chatbot.php
+            - Elementor/class-elementor-widget-wps-calendly.php
+            - Elementor/class-elementor-widget-wps-canva.php
+            - Elementor/class-elementor-widget-wps-google-elements.php
+            - Elementor/class-elementor-widget-wps-linkedin.php
+            - Elementor/class-elementor-widget-wps-loom.php
+            - Elementor/class-elementor-widget-wps-pdf-embed.php
+            - Elementor/class-elementor-widget-wps-pdf-shortcode.php
+            - Elementor/class-elementor-widget-wps-reddit.php
+            - Elementor/class-elementor-widget-wps-rss-feed.php
+            - Elementor/class-elementor-widget-wps-single-image.php
+            - Elementor/class-elementor-widget-wps-strava.php
+            - Elementor/class-elementor-widget-wps-tracking-info.php
+            - Elementor/class-elementor-widget-wps-twitch.php
