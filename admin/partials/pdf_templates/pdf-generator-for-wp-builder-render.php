@@ -71,7 +71,7 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		// siblings) to keep the HTML->DOMDocument round trip elsewhere in the
 		// generation pipeline unambiguous.
 		$pgfw_page_count = count( $pgfw_pages );
-		$html            = '<div class="pgfw-pdf-builder-doc"><style>@page{margin:0;}html,body{margin:0;padding:0;}</style>';
+		$html            = '<div class="pgfw-pdf-builder-doc"><style>@page{margin:0;}html,body{margin:0;padding:0;}' . pgfw_builder_font_css() . '</style>';
 
 		foreach ( $pgfw_pages as $pgfw_page_index => $pgfw_page ) {
 			$pgfw_blocks = isset( $pgfw_page['blocks'] ) ? $pgfw_page['blocks'] : array();
@@ -108,6 +108,62 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		$html .= '</div>';
 
 		return $html;
+	}
+
+	/**
+	 * Build the CSS that applies the PDF Settings → Body "Content Font Style"
+	 * to a builder layout, so builder PDFs honour the same font choice as the
+	 * classic template instead of falling back to dompdf's default (Times).
+	 *
+	 * Mirrors the classic template's rules: "custom" maps to the uploaded TTF
+	 * (registered as My_font), and Special Character / RTL support force
+	 * DejaVu Sans, which dompdf needs for non-Latin glyphs.
+	 *
+	 * @return string CSS rules (without a <style> wrapper), or '' when no font applies.
+	 */
+	function pgfw_builder_font_css() {
+		$body_settings = get_option( 'pgfw_body_save_settings', array() );
+		$body_settings = is_array( $body_settings ) ? $body_settings : array();
+		$font          = isset( $body_settings['pgfw_body_page_font_style'] ) ? (string) $body_settings['pgfw_body_page_font_style'] : '';
+		$spcl_char     = isset( $body_settings['pgfw_body_spcl_char_support'] ) ? $body_settings['pgfw_body_spcl_char_support'] : '';
+		$rtl           = isset( $body_settings['pgfw_body_rtl_support'] ) ? $body_settings['pgfw_body_rtl_support'] : '';
+		$css           = '';
+
+		if ( 'yes' === $spcl_char || 'yes' === $rtl ) {
+			$font = 'DejaVu Sans, sans-serif';
+		} elseif ( 'custom' === $font ) {
+			$advanced = get_option( 'pgfw_advanced_save_settings', array() );
+			$ttf      = is_array( $advanced ) && ! empty( $advanced['pgfw_ttf_font_upload'] ) ? basename( (string) $advanced['pgfw_ttf_font_upload'] ) : '';
+			$font     = '';
+			if ( '' !== $ttf ) {
+				$upload_dir = wp_upload_dir();
+				if ( file_exists( $upload_dir['basedir'] . '/pgfw_ttf_font/' . $ttf ) ) {
+					$font_url = esc_url_raw( $upload_dir['baseurl'] . '/pgfw_ttf_font/' . $ttf );
+					foreach ( array( 'normal', 'bold' ) as $weight ) {
+						$css .= '@font-face{font-family:My_font;src:url("' . $font_url . '") format("truetype");font-weight:' . $weight . ';font-style:normal;}';
+					}
+					$font = 'My_font';
+				}
+			}
+		}
+
+		/**
+		 * Filter the font-family applied to PDF Builder layouts.
+		 *
+		 * @param string $font          CSS font-family value ('' for dompdf's default).
+		 * @param array  $body_settings Saved PDF Settings → Body options.
+		 */
+		$font = (string) apply_filters( 'wps_pgfw_builder_font_family', $font, $body_settings );
+		// Font names only ever need letters, digits, spaces, commas, hyphens and
+		// underscores; strip anything else so a stored or filtered value can't
+		// break out of the style block.
+		$font = trim( preg_replace( '/[^A-Za-z0-9 ,_\-]/', '', $font ) );
+
+		if ( '' !== $font ) {
+			$css .= '.pgfw-pdf-builder-doc{font-family:' . $font . ';}';
+		}
+
+		return $css;
 	}
 
 	/**
