@@ -168,6 +168,13 @@ register_deactivation_hook( __FILE__, 'deactivate_pdf_generator_for_wp' );
  */
 require plugin_dir_path( __FILE__ ) . 'includes/class-pdf-generator-for-wp.php';
 
+/**
+ * Load v1.7 foundation modules (includes/foundation/<module>/load.php).
+ */
+foreach ( (array) glob( plugin_dir_path( __FILE__ ) . 'includes/foundation/*/load.php' ) as $pgfw_foundation_loader ) {
+	require_once $pgfw_foundation_loader;
+}
+
 
 /**
  * This function is used to check PAR pro plugin is active or not.
