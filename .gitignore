@@ -14,3 +14,9 @@ script
 tests/vendor/
 tests/composer.lock
 .phpunit.result.cache
+
+# Playwright E2E
+tests/e2e/node_modules/
+tests/e2e/results/
+tests/e2e/.state.json
+tests/e2e/package-lock.json
