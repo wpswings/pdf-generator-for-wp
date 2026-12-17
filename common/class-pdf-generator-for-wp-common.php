@@ -695,19 +695,15 @@ class Pdf_Generator_For_Wp_Common {
 	// invoice .
 
 	/**
-	 * Reset invoice number.
+	 * Legacy daily reset hook.
+	 *
+	 * Kept for back-compat; the yearly reset now happens when the next invoice
+	 * number is assigned (see PGFW_Woo_Document_Number).
 	 *
 	 * @since 1.0.1
 	 * @return void
 	 */
 	public function wpg_reset_invoice_number() {
-		$month = get_option( 'wpg_invoice_number_renew_month' );
-		$date  = get_option( 'wpg_invoice_number_renew_date' );
-		if ( '' !== $month && 'never' !== $month ) {
-			if ( ( (int) current_time( 'm' ) === (int) $month ) && ( (int) current_time( 'd' ) === (int) $date ) ) {
-				update_option( 'wpg_current_invoice_id', 0 );
-			}
-		}
 	}
 	/**
 	 * Generate Invoice Number.
@@ -717,42 +713,7 @@ class Pdf_Generator_For_Wp_Common {
 	 * @return string
 	 */
 	public function wpg_invoice_number( $order_id ) {
-		$digit  = get_option( 'wpg_invoice_number_digit' );
-		$prefix = get_option( 'wpg_invoice_number_prefix' );
-		$suffix = get_option( 'wpg_invoice_number_suffix' );
-		$digit  = ( $digit ) ? $digit : 4;
-		$order = wc_get_order( $order_id );
-		// get_post_meta.
-		if ( OrderUtil::custom_orders_table_usage_is_enabled() ) {
-			// HPOS usage is enabled.
-			$in_id = $order->get_meta( 'wpg_order_invoice_id', true );
-		} else {
-			$in_id  = get_post_meta( $order_id, 'wpg_order_invoice_id', true );
-		}
-		if ( $in_id ) {
-			$invoice_id = $in_id;
-		} else {
-			$prev_invoice_id = get_option( 'wpg_current_invoice_id' );
-			if ( $prev_invoice_id ) {
-				$curr_invoice_id = $prev_invoice_id + 1;
-			} else {
-				$curr_invoice_id = 1;
-			}
-			update_option( 'wpg_current_invoice_id', $curr_invoice_id );
-			$invoice_number = str_pad( $curr_invoice_id, $digit, '0', STR_PAD_LEFT );
-			$invoice_id     = $prefix . $invoice_number . $suffix;
-
-			// update_post_meta.
-			if ( OrderUtil::custom_orders_table_usage_is_enabled() ) {
-				// HPOS usage is enabled.
-				$order->update_meta_data( 'wpg_order_invoice_id', $invoice_id );
-				$order->save();
-
-			} else {
-				update_post_meta( $order_id, 'wpg_order_invoice_id', $invoice_id );
-			}
-		}
-		return $invoice_id;
+		return PGFW_Woo_Document_Number::get( $order_id );
 	}
 	/**
 	 * Invoice name for the file to be stored or downloaded.

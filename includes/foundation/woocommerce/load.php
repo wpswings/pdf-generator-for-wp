@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-pgfw-woo-document-number.php';
 require_once __DIR__ . '/class-pgfw-woo-documents.php';
 require_once __DIR__ . '/class-pgfw-woo-email-attachments.php';
 
