@@ -29,5 +29,6 @@ class Pdf_Generator_For_Wp_Deactivator {
 	 * @since    1.0.0
 	 */
 	public static function pdf_generator_for_wp_deactivate() {
+		wp_clear_scheduled_hook( 'pgfw_purge_expired_files' );
 	}
 }
