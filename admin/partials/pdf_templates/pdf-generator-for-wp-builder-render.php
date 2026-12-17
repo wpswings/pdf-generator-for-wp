@@ -91,6 +91,9 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			}
 
 			foreach ( $pgfw_blocks as $pgfw_block ) {
+				if ( class_exists( 'PGFW_Builder_Conditions' ) && ! PGFW_Builder_Conditions::is_visible( (array) $pgfw_block, array( 'post' => $post ) ) ) {
+					continue;
+				}
 				$html .= pgfw_builder_render_block( $pgfw_block, $post );
 			}
 
@@ -327,9 +330,9 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			case 'post_author':
 				return esc_html( get_the_author_meta( 'display_name', $post->post_author ) );
 			case 'post_excerpt':
-				return wp_kses_post( apply_filters( 'the_excerpt', get_the_excerpt( $post ) ) );
+				return wp_kses_post( apply_filters( 'the_excerpt', get_the_excerpt( $post ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter.
 			case 'post_content':
-				return wp_kses_post( apply_filters( 'the_content', $post->post_content ) );
+				return wp_kses_post( apply_filters( 'the_content', $post->post_content ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter.
 			case 'static':
 			default:
 				return wp_kses_post( isset( $block['content'] ) ? $block['content'] : '' );

@@ -4513,6 +4513,7 @@ endif;
 			'post_types'  => $pgfw_post_types,
 			'meta_fields' => $pgfw_meta_fields_by_type,
 			'templates'   => $this->pgfw_get_builder_predefined_templates(),
+			'operators'   => class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::operators() : array(),
 			'page_size'   => function_exists( 'wps_pgfw_get_pdf_page_size_px' ) ? wps_pgfw_get_pdf_page_size_px() : array(
 				'width'  => 794,
 				'height' => 1123,
@@ -5394,6 +5395,7 @@ endif;
 			'content'          => isset( $block['content'] ) ? wp_kses_post( $block['content'] ) : '',
 			'meta_key'         => isset( $block['meta_key'] ) ? sanitize_text_field( $block['meta_key'] ) : '',
 			'label'            => isset( $block['label'] ) ? sanitize_text_field( $block['label'] ) : '',
+			'conditions'       => class_exists( 'PGFW_Builder_Conditions' ) && isset( $block['conditions'] ) ? PGFW_Builder_Conditions::sanitize( $block['conditions'] ) : array(),
 		);
 	}
 
