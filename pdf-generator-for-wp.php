@@ -49,9 +49,9 @@ add_action(
 );
 require_once ABSPATH . '/wp-admin/includes/plugin.php';
 $pgfw_old_plugin_exists = false;
-$plug           = get_plugins();
-if ( isset( $plug['wordpress-pdf-generator/wordpress-pdf-generator.php'] ) ) {
-	if ( version_compare( $plug['wordpress-pdf-generator/wordpress-pdf-generator.php']['Version'], '3.0.5', '<' ) ) {
+$pgfw_plugins          = get_plugins();
+if ( isset( $pgfw_plugins['wordpress-pdf-generator/wordpress-pdf-generator.php'] ) ) {
+	if ( version_compare( $pgfw_plugins['wordpress-pdf-generator/wordpress-pdf-generator.php']['Version'], '3.0.5', '<' ) ) {
 		$pgfw_old_plugin_exists = true;
 	}
 }
@@ -61,7 +61,7 @@ if ( isset( $plug['wordpress-pdf-generator/wordpress-pdf-generator.php'] ) ) {
  *
  * @since 1.0.0
  */
-function define_pdf_generator_for_wp_constants() {
+function define_pdf_generator_for_wp_constants() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	pdf_generator_for_wp_constants( 'PDF_GENERATOR_FOR_WP_VERSION', '1.6.7' );
 	pdf_generator_for_wp_constants( 'PDF_GENERATOR_FOR_WP_DIR_PATH', plugin_dir_path( __FILE__ ) );
 	pdf_generator_for_wp_constants( 'PDF_GENERATOR_FOR_WP_DIR_URL', plugin_dir_url( __FILE__ ) );
@@ -93,7 +93,7 @@ function pdf_generator_for_wp_constants( $key, $value ) {
  * @since 1.0.3
  * @return void
  */
-function activate_pdf_generator_for_wp( $network_wide ) {
+function activate_pdf_generator_for_wp( $network_wide ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	require_once plugin_dir_path( __FILE__ ) . 'includes/class-pdf-generator-for-wp-activator.php';
 	Pdf_Generator_For_Wp_Activator::pdf_generator_for_wp_activate( $network_wide );
 	$wps_pgfw_active_plugin = get_option( 'wps_all_plugins_active', array() );
@@ -143,7 +143,7 @@ add_action( 'wp_initialize_site', 'wps_pgfw_new_site_created_options', 900 );
  * The code that runs during plugin deactivation.
  * This action is documented in includes/class-pdf-generator-for-wp-deactivator.php
  */
-function deactivate_pdf_generator_for_wp() {
+function deactivate_pdf_generator_for_wp() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	require_once plugin_dir_path( __FILE__ ) . 'includes/class-pdf-generator-for-wp-deactivator.php';
 	Pdf_Generator_For_Wp_Deactivator::pdf_generator_for_wp_deactivate();
 	$wps_pgfw_deactive_plugin = get_option( 'wps_all_plugins_active', false );
@@ -294,7 +294,7 @@ add_action(
  *
  * @since    1.0.0
  */
-function run_pdf_generator_for_wp() {
+function run_pdf_generator_for_wp() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	define_pdf_generator_for_wp_constants();
 	$pgfw_plugin_standard = new Pdf_Generator_For_Wp();
 	$pgfw_plugin_standard->pgfw_run();
@@ -357,9 +357,9 @@ if ( true === $pgfw_old_plugin_exists ) {
 		if ( ! is_plugin_active( 'wordpress-pdf-generator/wordpress-pdf-generator.php' ) ) {
 			if ( file_exists( $update_file ) ) {
 				$mwb_wpg_license_key = get_option( 'mwb_wpg_license_key', '' );
-				! defined( 'WORDPRESS_PDF_GENERATOR_LICENSE_KEY' ) && define( 'WORDPRESS_PDF_GENERATOR_LICENSE_KEY', $mwb_wpg_license_key );
-				! defined( 'WORDPRESS_PDF_GENERATOR_BASE_FILE' ) && define( 'WORDPRESS_PDF_GENERATOR_BASE_FILE', 'wordpress-pdf-generator/wordpress-pdf-generator.php' );
-				! defined( 'WORDPRESS_PDF_GENERATOR_VERSION' ) && define( 'WORDPRESS_PDF_GENERATOR_VERSION', '3.0.4' );
+				! defined( 'WORDPRESS_PDF_GENERATOR_LICENSE_KEY' ) && define( 'WORDPRESS_PDF_GENERATOR_LICENSE_KEY', $mwb_wpg_license_key ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Pro plugin constant.
+				! defined( 'WORDPRESS_PDF_GENERATOR_BASE_FILE' ) && define( 'WORDPRESS_PDF_GENERATOR_BASE_FILE', 'wordpress-pdf-generator/wordpress-pdf-generator.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Pro plugin constant.
+				! defined( 'WORDPRESS_PDF_GENERATOR_VERSION' ) && define( 'WORDPRESS_PDF_GENERATOR_VERSION', '3.0.4' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Pro plugin constant.
 			}
 			require_once $update_file;
 		}
@@ -1048,9 +1048,9 @@ function wps_register_flipbook_post_type() {
 
 	$args = array(
 		'labels'             => array(
-			'name'               => __( 'Flipbooks', 'wps-flipbook' ),
-			'singular_name'      => __( 'Flipbook', 'wps-flipbook' ),
-			'menu_name'          => __( 'Flipbooks', 'wps-flipbook' ),
+			'name'               => __( 'Flipbooks', 'pdf-generator-for-wp' ),
+			'singular_name'      => __( 'Flipbook', 'pdf-generator-for-wp' ),
+			'menu_name'          => __( 'Flipbooks', 'pdf-generator-for-wp' ),
 		),
 		'public'             => false,
 		'show_ui'            => ( 'yes' === $pgfw_flipbook_enable ),
@@ -1092,7 +1092,7 @@ add_action( 'wp_ajax_nopriv_upload_pdf_page_image', 'upload_pdf_page_image' );
 /**
  * Handle PDF page image upload via AJAX.
  */
-function upload_pdf_page_image() {
+function upload_pdf_page_image() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, 'fb_fetch_pdf' ) ) {
 		status_header( 403 );

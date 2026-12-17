@@ -157,7 +157,7 @@ class Pdf_Generator_For_Wp_Admin {
 				wp_enqueue_script( 'jquery-ui-resizable' );
 				wp_enqueue_script( 'jquery-ui-droppable' );
 				wp_enqueue_style( 'wp-color-picker' );
-			wp_enqueue_script( 'pgfw-pdf-builder-js', PDF_GENERATOR_FOR_WP_DIR_URL . 'admin/src/js/pdf-generator-for-wp-builder.js', array( 'jquery', 'jquery-ui-draggable', 'jquery-ui-droppable', 'jquery-ui-resizable', 'wp-color-picker' ), $this->version, true );
+				wp_enqueue_script( 'pgfw-pdf-builder-js', PDF_GENERATOR_FOR_WP_DIR_URL . 'admin/src/js/pdf-generator-for-wp-builder.js', array( 'jquery', 'jquery-ui-draggable', 'jquery-ui-droppable', 'jquery-ui-resizable', 'wp-color-picker' ), $this->version, true );
 				wp_localize_script(
 					'pgfw-pdf-builder-js',
 					'pgfw_pdf_builder_param',
@@ -836,7 +836,7 @@ class Pdf_Generator_For_Wp_Admin {
 			'before_content' => __( 'Before Content', 'pdf-generator-for-wp' ),
 			'after_content'  => __( 'After Content', 'pdf-generator-for-wp' ),
 		);
-		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ), true ) ) {
+		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ), true ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
 			$woocommerce_hook_arr = array(
 				'woocommerce_before_add_to_cart_form'      => __( 'Before Add to Cart Form', 'pdf-generator-for-wp' ),
 				'woocommerce_product_meta_start'           => __( 'Before Product Meta Start', 'pdf-generator-for-wp' ),
@@ -2389,7 +2389,6 @@ class Pdf_Generator_For_Wp_Admin {
 		$pgfw_dropbox_folder_path = array_key_exists( 'pgfw_dropbox_folder_path', $cloud_storage_settings ) ? $cloud_storage_settings['pgfw_dropbox_folder_path'] : '';
 		$pgfw_dropbox_customer_save = array_key_exists( 'pgfw_dropbox_customer_save_enable', $cloud_storage_settings ) ? $cloud_storage_settings['pgfw_dropbox_customer_save_enable'] : '';
 
-
 		$pgfw_cloud_storage = new Pdf_Generator_For_Wp_Cloud_Storage();
 
 		$pgfw_gdrive_connected  = $pgfw_cloud_storage->is_connected( 'gdrive' );
@@ -2429,7 +2428,7 @@ class Pdf_Generator_For_Wp_Admin {
 					'no'  => __( 'NO', 'pdf-generator-for-wp' ),
 				),
 			),
-			
+
 			// Google Drive.
 			array(
 				'title'        => __( 'Enable Google Drive', 'pdf-generator-for-wp' ),
@@ -2976,7 +2975,7 @@ class Pdf_Generator_For_Wp_Admin {
 	 * @return array
 	 */
 	public function pgfw_template_pdf_settings_page_dummy( $pgfw_template_pdf_settings ) {
-		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ) ) ) {
+		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ) ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
 
 			$order_stat = wc_get_order_statuses();
 		} else {
@@ -4323,7 +4322,7 @@ endif;
 	 */
 	public function wps_pgfw_add_pdf_password_metabox_callback() {
 		$pgfw_post_types = array( 'post', 'page' );
-		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ), true ) ) {
+		if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ), true ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
 			$pgfw_post_types[] = 'product';
 		}
 
@@ -4573,9 +4572,41 @@ endif;
 				'name'  => __( 'Minimal', 'pdf-generator-for-wp' ),
 				'color' => '#111111',
 				'blocks' => array(
-					call_user_func( $b, array( 'x' => 60, 'y' => 60, 'width' => 674, 'height' => 50, 'font_size' => 28, 'bold' => true, 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 60, 'y' => 120, 'width' => 674, 'height' => 20, 'font_size' => 11, 'color' => '#777777', 'source' => 'post_date' ) ),
-					call_user_func( $b, array( 'x' => 60, 'y' => 160, 'width' => 674, 'height' => 800, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'x' => 60,
+							'y' => 60,
+							'width' => 674,
+							'height' => 50,
+							'font_size' => 28,
+							'bold' => true,
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 60,
+							'y' => 120,
+							'width' => 674,
+							'height' => 20,
+							'font_size' => 11,
+							'color' => '#777777',
+							'source' => 'post_date',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 60,
+							'y' => 160,
+							'width' => 674,
+							'height' => 800,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4583,10 +4614,52 @@ endif;
 				'name'  => __( 'Classic Report', 'pdf-generator-for-wp' ),
 				'color' => '#2c3e50',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 110, 'background_color' => '#2c3e50' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 35, 'width' => 694, 'height' => 45, 'font_size' => 26, 'bold' => true, 'color' => '#ffffff', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 150, 'width' => 694, 'height' => 830, 'font_size' => 13, 'source' => 'post_content' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 1095, 'width' => 794, 'height' => 6, 'background_color' => '#2c3e50' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 110,
+							'background_color' => '#2c3e50',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 35,
+							'width' => 694,
+							'height' => 45,
+							'font_size' => 26,
+							'bold' => true,
+							'color' => '#ffffff',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 150,
+							'width' => 694,
+							'height' => 830,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 1095,
+							'width' => 794,
+							'height' => 6,
+							'background_color' => '#2c3e50',
+						)
+					),
 				),
 			),
 			array(
@@ -4594,10 +4667,54 @@ endif;
 				'name'  => __( 'Modern Card', 'pdf-generator-for-wp' ),
 				'color' => '#4a90d9',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 40, 'y' => 40, 'width' => 714, 'height' => 1043, 'background_color' => '#ffffff', 'border_width' => 1, 'border_color' => '#e0e0e0' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 40, 'y' => 40, 'width' => 714, 'height' => 10, 'background_color' => '#4a90d9' ) ),
-					call_user_func( $b, array( 'x' => 80, 'y' => 80, 'width' => 634, 'height' => 45, 'font_size' => 24, 'bold' => true, 'color' => '#2c3e50', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 80, 'y' => 150, 'width' => 634, 'height' => 880, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 40,
+							'y' => 40,
+							'width' => 714,
+							'height' => 1043,
+							'background_color' => '#ffffff',
+							'border_width' => 1,
+							'border_color' => '#e0e0e0',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 40,
+							'y' => 40,
+							'width' => 714,
+							'height' => 10,
+							'background_color' => '#4a90d9',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 80,
+							'y' => 80,
+							'width' => 634,
+							'height' => 45,
+							'font_size' => 24,
+							'bold' => true,
+							'color' => '#2c3e50',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 80,
+							'y' => 150,
+							'width' => 634,
+							'height' => 880,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4605,13 +4722,90 @@ endif;
 				'name'  => __( 'Invoice', 'pdf-generator-for-wp' ),
 				'color' => '#1b998b',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 140, 'background_color' => '#1b998b' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 40, 'width' => 400, 'height' => 40, 'font_size' => 26, 'bold' => true, 'color' => '#ffffff', 'content' => 'INVOICE' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 85, 'width' => 400, 'height' => 24, 'font_size' => 13, 'color' => '#e6fff9', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 560, 'y' => 40, 'width' => 184, 'height' => 20, 'font_size' => 12, 'color' => '#ffffff', 'align' => 'right', 'source' => 'post_date' ) ),
-					call_user_func( $b, array( 'x' => 560, 'y' => 65, 'width' => 184, 'height' => 20, 'font_size' => 12, 'color' => '#ffffff', 'align' => 'right', 'source' => 'post_author' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 50, 'y' => 180, 'width' => 694, 'height' => 2, 'background_color' => '#1b998b' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 200, 'width' => 694, 'height' => 780, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 140,
+							'background_color' => '#1b998b',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 40,
+							'width' => 400,
+							'height' => 40,
+							'font_size' => 26,
+							'bold' => true,
+							'color' => '#ffffff',
+							'content' => 'INVOICE',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 85,
+							'width' => 400,
+							'height' => 24,
+							'font_size' => 13,
+							'color' => '#e6fff9',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 560,
+							'y' => 40,
+							'width' => 184,
+							'height' => 20,
+							'font_size' => 12,
+							'color' => '#ffffff',
+							'align' => 'right',
+							'source' => 'post_date',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 560,
+							'y' => 65,
+							'width' => 184,
+							'height' => 20,
+							'font_size' => 12,
+							'color' => '#ffffff',
+							'align' => 'right',
+							'source' => 'post_author',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 50,
+							'y' => 180,
+							'width' => 694,
+							'height' => 2,
+							'background_color' => '#1b998b',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 200,
+							'width' => 694,
+							'height' => 780,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4619,12 +4813,82 @@ endif;
 				'name'  => __( 'Certificate', 'pdf-generator-for-wp' ),
 				'color' => '#b8860b',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 24, 'y' => 24, 'width' => 746, 'height' => 1075, 'border_width' => 4, 'border_color' => '#b8860b' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 40, 'y' => 40, 'width' => 714, 'height' => 1043, 'border_width' => 1, 'border_color' => '#b8860b' ) ),
-					call_user_func( $b, array( 'x' => 97, 'y' => 200, 'width' => 600, 'height' => 50, 'font_size' => 30, 'bold' => true, 'align' => 'center', 'color' => '#b8860b', 'content' => 'Certificate of Achievement' ) ),
-					call_user_func( $b, array( 'x' => 97, 'y' => 380, 'width' => 600, 'height' => 45, 'font_size' => 26, 'bold' => true, 'align' => 'center', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 147, 'y' => 460, 'width' => 500, 'height' => 300, 'font_size' => 14, 'align' => 'center', 'source' => 'post_content' ) ),
-					call_user_func( $b, array( 'x' => 97, 'y' => 950, 'width' => 600, 'height' => 20, 'font_size' => 12, 'align' => 'center', 'color' => '#777777', 'source' => 'post_date' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 24,
+							'y' => 24,
+							'width' => 746,
+							'height' => 1075,
+							'border_width' => 4,
+							'border_color' => '#b8860b',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 40,
+							'y' => 40,
+							'width' => 714,
+							'height' => 1043,
+							'border_width' => 1,
+							'border_color' => '#b8860b',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 97,
+							'y' => 200,
+							'width' => 600,
+							'height' => 50,
+							'font_size' => 30,
+							'bold' => true,
+							'align' => 'center',
+							'color' => '#b8860b',
+							'content' => 'Certificate of Achievement',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 97,
+							'y' => 380,
+							'width' => 600,
+							'height' => 45,
+							'font_size' => 26,
+							'bold' => true,
+							'align' => 'center',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 147,
+							'y' => 460,
+							'width' => 500,
+							'height' => 300,
+							'font_size' => 14,
+							'align' => 'center',
+							'source' => 'post_content',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 97,
+							'y' => 950,
+							'width' => 600,
+							'height' => 20,
+							'font_size' => 12,
+							'align' => 'center',
+							'color' => '#777777',
+							'source' => 'post_date',
+						)
+					),
 				),
 			),
 			array(
@@ -4632,11 +4896,63 @@ endif;
 				'name'  => __( 'Magazine Cover', 'pdf-generator-for-wp' ),
 				'color' => '#e74c3c',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'image', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 520, 'source' => 'featured_image' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 420, 'width' => 794, 'height' => 100, 'background_color' => '#000000' ) ),
-					call_user_func( $b, array( 'x' => 40, 'y' => 445, 'width' => 714, 'height' => 60, 'font_size' => 32, 'bold' => true, 'color' => '#ffffff', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 520, 'width' => 794, 'height' => 8, 'background_color' => '#e74c3c' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 560, 'width' => 694, 'height' => 500, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'image',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 520,
+							'source' => 'featured_image',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 420,
+							'width' => 794,
+							'height' => 100,
+							'background_color' => '#000000',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 40,
+							'y' => 445,
+							'width' => 714,
+							'height' => 60,
+							'font_size' => 32,
+							'bold' => true,
+							'color' => '#ffffff',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 520,
+							'width' => 794,
+							'height' => 8,
+							'background_color' => '#e74c3c',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 560,
+							'width' => 694,
+							'height' => 500,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4644,11 +4960,65 @@ endif;
 				'name'  => __( 'Two-Column Brochure', 'pdf-generator-for-wp' ),
 				'color' => '#8e44ad',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 260, 'height' => 1123, 'background_color' => '#8e44ad' ) ),
-					call_user_func( $b, array( 'x' => 30, 'y' => 60, 'width' => 200, 'height' => 120, 'font_size' => 24, 'bold' => true, 'color' => '#ffffff', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 30, 'y' => 200, 'width' => 200, 'height' => 20, 'font_size' => 12, 'color' => '#f1e6f7', 'source' => 'post_date' ) ),
-					call_user_func( $b, array( 'x' => 30, 'y' => 226, 'width' => 200, 'height' => 20, 'font_size' => 12, 'color' => '#f1e6f7', 'source' => 'post_author' ) ),
-					call_user_func( $b, array( 'x' => 300, 'y' => 60, 'width' => 454, 'height' => 1000, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 260,
+							'height' => 1123,
+							'background_color' => '#8e44ad',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 30,
+							'y' => 60,
+							'width' => 200,
+							'height' => 120,
+							'font_size' => 24,
+							'bold' => true,
+							'color' => '#ffffff',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 30,
+							'y' => 200,
+							'width' => 200,
+							'height' => 20,
+							'font_size' => 12,
+							'color' => '#f1e6f7',
+							'source' => 'post_date',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 30,
+							'y' => 226,
+							'width' => 200,
+							'height' => 20,
+							'font_size' => 12,
+							'color' => '#f1e6f7',
+							'source' => 'post_author',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 300,
+							'y' => 60,
+							'width' => 454,
+							'height' => 1000,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4656,12 +5026,75 @@ endif;
 				'name'  => __( 'Corporate Letterhead', 'pdf-generator-for-wp' ),
 				'color' => '#16344a',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 16, 'background_color' => '#16344a' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 50, 'width' => 694, 'height' => 40, 'font_size' => 22, 'bold' => true, 'color' => '#16344a', 'content' => 'Your Company Name' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 50, 'y' => 100, 'width' => 694, 'height' => 1, 'background_color' => '#cccccc' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 130, 'width' => 694, 'height' => 40, 'font_size' => 20, 'bold' => true, 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 190, 'width' => 694, 'height' => 830, 'font_size' => 13, 'source' => 'post_content' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 1107, 'width' => 794, 'height' => 16, 'background_color' => '#16344a' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 16,
+							'background_color' => '#16344a',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 50,
+							'width' => 694,
+							'height' => 40,
+							'font_size' => 22,
+							'bold' => true,
+							'color' => '#16344a',
+							'content' => 'Your Company Name',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 50,
+							'y' => 100,
+							'width' => 694,
+							'height' => 1,
+							'background_color' => '#cccccc',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 130,
+							'width' => 694,
+							'height' => 40,
+							'font_size' => 20,
+							'bold' => true,
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 190,
+							'width' => 694,
+							'height' => 830,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 1107,
+							'width' => 794,
+							'height' => 16,
+							'background_color' => '#16344a',
+						)
+					),
 				),
 			),
 			array(
@@ -4669,10 +5102,53 @@ endif;
 				'name'  => __( 'Dark Mode', 'pdf-generator-for-wp' ),
 				'color' => '#1a1a1a',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 1123, 'background_color' => '#1a1a1a' ) ),
-					call_user_func( $b, array( 'x' => 60, 'y' => 60, 'width' => 674, 'height' => 50, 'font_size' => 28, 'bold' => true, 'color' => '#f5f5f5', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 60, 'y' => 120, 'width' => 120, 'height' => 4, 'background_color' => '#00d1b2' ) ),
-					call_user_func( $b, array( 'x' => 60, 'y' => 150, 'width' => 674, 'height' => 800, 'font_size' => 13, 'color' => '#dddddd', 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 1123,
+							'background_color' => '#1a1a1a',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 60,
+							'y' => 60,
+							'width' => 674,
+							'height' => 50,
+							'font_size' => 28,
+							'bold' => true,
+							'color' => '#f5f5f5',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 60,
+							'y' => 120,
+							'width' => 120,
+							'height' => 4,
+							'background_color' => '#00d1b2',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 60,
+							'y' => 150,
+							'width' => 674,
+							'height' => 800,
+							'font_size' => 13,
+							'color' => '#dddddd',
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4680,10 +5156,55 @@ endif;
 				'name'  => __( 'Elegant Serif', 'pdf-generator-for-wp' ),
 				'color' => '#a67c52',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 0, 'y' => 0, 'width' => 794, 'height' => 1123, 'background_color' => '#faf6f0' ) ),
-					call_user_func( $b, array( 'x' => 97, 'y' => 90, 'width' => 600, 'height' => 50, 'font_size' => 26, 'bold' => true, 'align' => 'center', 'color' => '#3a2e26', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 337, 'y' => 150, 'width' => 120, 'height' => 2, 'background_color' => '#a67c52' ) ),
-					call_user_func( $b, array( 'x' => 97, 'y' => 190, 'width' => 600, 'height' => 800, 'font_size' => 13, 'color' => '#3a2e26', 'align' => 'center', 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 0,
+							'y' => 0,
+							'width' => 794,
+							'height' => 1123,
+							'background_color' => '#faf6f0',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 97,
+							'y' => 90,
+							'width' => 600,
+							'height' => 50,
+							'font_size' => 26,
+							'bold' => true,
+							'align' => 'center',
+							'color' => '#3a2e26',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 337,
+							'y' => 150,
+							'width' => 120,
+							'height' => 2,
+							'background_color' => '#a67c52',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 97,
+							'y' => 190,
+							'width' => 600,
+							'height' => 800,
+							'font_size' => 13,
+							'color' => '#3a2e26',
+							'align' => 'center',
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4691,10 +5212,55 @@ endif;
 				'name'  => __( 'Receipt / Compact', 'pdf-generator-for-wp' ),
 				'color' => '#555555',
 				'blocks' => array(
-					call_user_func( $b, array( 'x' => 197, 'y' => 60, 'width' => 400, 'height' => 30, 'font_size' => 18, 'bold' => true, 'align' => 'center', 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'x' => 197, 'y' => 95, 'width' => 400, 'height' => 20, 'font_size' => 11, 'align' => 'center', 'color' => '#777777', 'source' => 'post_date' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 197, 'y' => 130, 'width' => 400, 'height' => 1, 'background_color' => '#999999' ) ),
-					call_user_func( $b, array( 'x' => 197, 'y' => 150, 'width' => 400, 'height' => 850, 'font_size' => 12, 'align' => 'center', 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'x' => 197,
+							'y' => 60,
+							'width' => 400,
+							'height' => 30,
+							'font_size' => 18,
+							'bold' => true,
+							'align' => 'center',
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 197,
+							'y' => 95,
+							'width' => 400,
+							'height' => 20,
+							'font_size' => 11,
+							'align' => 'center',
+							'color' => '#777777',
+							'source' => 'post_date',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 197,
+							'y' => 130,
+							'width' => 400,
+							'height' => 1,
+							'background_color' => '#999999',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 197,
+							'y' => 150,
+							'width' => 400,
+							'height' => 850,
+							'font_size' => 12,
+							'align' => 'center',
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 			array(
@@ -4702,12 +5268,73 @@ endif;
 				'name'  => __( 'Product Sheet', 'pdf-generator-for-wp' ),
 				'color' => '#e67e22',
 				'blocks' => array(
-					call_user_func( $b, array( 'type' => 'image', 'x' => 50, 'y' => 60, 'width' => 300, 'height' => 300, 'source' => 'featured_image' ) ),
-					call_user_func( $b, array( 'x' => 380, 'y' => 60, 'width' => 364, 'height' => 60, 'font_size' => 24, 'bold' => true, 'source' => 'post_title' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 380, 'y' => 130, 'width' => 60, 'height' => 4, 'background_color' => '#e67e22' ) ),
-					call_user_func( $b, array( 'x' => 380, 'y' => 150, 'width' => 364, 'height' => 200, 'font_size' => 13, 'source' => 'post_excerpt' ) ),
-					call_user_func( $b, array( 'type' => 'rectangle', 'x' => 50, 'y' => 400, 'width' => 694, 'height' => 1, 'background_color' => '#dddddd' ) ),
-					call_user_func( $b, array( 'x' => 50, 'y' => 430, 'width' => 694, 'height' => 600, 'font_size' => 13, 'source' => 'post_content' ) ),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'image',
+							'x' => 50,
+							'y' => 60,
+							'width' => 300,
+							'height' => 300,
+							'source' => 'featured_image',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 380,
+							'y' => 60,
+							'width' => 364,
+							'height' => 60,
+							'font_size' => 24,
+							'bold' => true,
+							'source' => 'post_title',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 380,
+							'y' => 130,
+							'width' => 60,
+							'height' => 4,
+							'background_color' => '#e67e22',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 380,
+							'y' => 150,
+							'width' => 364,
+							'height' => 200,
+							'font_size' => 13,
+							'source' => 'post_excerpt',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'type' => 'rectangle',
+							'x' => 50,
+							'y' => 400,
+							'width' => 694,
+							'height' => 1,
+							'background_color' => '#dddddd',
+						)
+					),
+					call_user_func(
+						$b,
+						array(
+							'x' => 50,
+							'y' => 430,
+							'width' => 694,
+							'height' => 600,
+							'font_size' => 13,
+							'source' => 'post_content',
+						)
+					),
 				),
 			),
 		);
