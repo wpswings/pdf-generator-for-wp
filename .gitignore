@@ -9,3 +9,8 @@ composer.lock/
 
 pull_requests
 script
+
+# PHPUnit tooling
+tests/vendor/
+tests/composer.lock
+.phpunit.result.cache
