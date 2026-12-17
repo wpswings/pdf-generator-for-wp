@@ -26,13 +26,23 @@ require_once $pgfw_tests_dir . '/includes/functions.php';
 // WooCommerce (for order document tests). Override with PGFW_TESTS_WC_FILE; skipped when missing.
 $pgfw_tests_wc_file = getenv( 'PGFW_TESTS_WC_FILE' ) ? getenv( 'PGFW_TESTS_WC_FILE' ) : dirname( __DIR__, 2 ) . '/woocommerce/woocommerce.php';
 
+// Form plugins for adapter tests: PGFW_TESTS_FORM_PLUGINS = colon separated plugin main files. Tests skip when missing.
+$pgfw_tests_form_plugins = array_filter( explode( ':', (string) getenv( 'PGFW_TESTS_FORM_PLUGINS' ) ) );
+
 tests_add_filter(
 	'muplugins_loaded',
-	function () use ( $pgfw_tests_wc_file ) {
+	function () use ( $pgfw_tests_wc_file, $pgfw_tests_form_plugins ) {
 		if ( file_exists( $pgfw_tests_wc_file ) ) {
 			define( 'WC_TAX_ROUNDING_MODE', 'auto' );
 			define( 'WC_USE_TRANSACTIONS', false );
 			require $pgfw_tests_wc_file;
+		}
+		foreach ( $pgfw_tests_form_plugins as $pgfw_tests_form_plugin ) {
+			if ( file_exists( $pgfw_tests_form_plugin ) ) {
+				// Plugins outside wp-content/plugins: make plugin_basename() resolve them like installed ones.
+				$GLOBALS['wp_plugin_paths'][ WP_PLUGIN_DIR . '/' . basename( dirname( $pgfw_tests_form_plugin ) ) ] = dirname( $pgfw_tests_form_plugin );
+				require $pgfw_tests_form_plugin;
+			}
 		}
 		require dirname( __DIR__ ) . '/pdf-generator-for-wp.php';
 	}

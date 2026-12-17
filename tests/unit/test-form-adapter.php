@@ -61,8 +61,12 @@ class Test_PGFW_Form_Adapter extends WP_UnitTestCase {
 		PGFW_Forms::reset();
 		$adapters = PGFW_Forms::get_adapters();
 		// The class-name adapter has the same ID ("test"), so it replaces the instance; invalid ones are skipped.
-		$this->assertCount( 1, $adapters );
 		$this->assertInstanceOf( 'PGFW_Test_Form_Adapter', $adapters['test'] );
+		$this->assertNotSame( $this->adapter, $adapters['test'] );
+		foreach ( $adapters as $id => $adapter ) {
+			$this->assertInstanceOf( 'PGFW_Form_Adapter', $adapter );
+			$this->assertSame( $id, $adapter->get_id() );
+		}
 	}
 
 	public function test_init_hooks_only_active_adapters_once() {
@@ -72,7 +76,7 @@ class Test_PGFW_Form_Adapter extends WP_UnitTestCase {
 
 		$this->adapter->active = false;
 		PGFW_Forms::reset();
-		$this->assertSame( array(), PGFW_Forms::get_active() );
+		$this->assertArrayNotHasKey( 'test', PGFW_Forms::get_active() );
 		PGFW_Forms::init();
 		$this->assertSame( 1, $this->adapter->hooked );
 	}

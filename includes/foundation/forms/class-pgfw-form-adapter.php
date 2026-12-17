@@ -154,6 +154,66 @@ abstract class PGFW_Form_Adapter {
 	}
 
 	/**
+	 * PDF files to attach to a notification email of a form.
+	 *
+	 * Uses the last entry handled for the form in this request. PDF generation
+	 * (per-form settings) adds files with the `pgfw_form_attachments` filter.
+	 *
+	 * @param int|string $form_id Form ID.
+	 * @param array      $context Notification details from the adapter (e.g. notification ID);
+	 *                            'entry_id' picks that entry instead of the last one.
+	 * @return string[] Absolute file paths.
+	 */
+	public function get_attachments( $form_id, array $context = array() ) {
+		$entry = null;
+		if ( ! empty( $context['entry_id'] ) ) {
+			foreach ( $this->get_handled_entries( $form_id ) as $handled ) {
+				if ( (string) $handled['entry_id'] === (string) $context['entry_id'] ) {
+					$entry = $handled;
+				}
+			}
+		} else {
+			$entry = $this->get_last_entry( $form_id );
+		}
+		if ( ! $entry ) {
+			return array();
+		}
+
+		/**
+		 * Files to attach to a form notification email.
+		 *
+		 * @param string[]          $files   Absolute paths.
+		 * @param array             $entry   Normalised entry.
+		 * @param PGFW_Form_Adapter $adapter Adapter.
+		 * @param array             $context Notification details.
+		 */
+		$files = (array) apply_filters( 'pgfw_form_attachments', array(), $entry, $this, $context );
+
+		$out = array();
+		foreach ( $files as $file ) {
+			if ( is_string( $file ) && '' !== $file && is_readable( $file ) ) {
+				$out[] = $file;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Add attachments to a list, keeping what is already there.
+	 *
+	 * @param mixed      $existing Existing attachments (array or newline separated string).
+	 * @param int|string $form_id  Form ID.
+	 * @param array      $context  Notification details.
+	 * @return array
+	 */
+	protected function merge_attachments( $existing, $form_id, array $context = array() ) {
+		if ( is_string( $existing ) ) {
+			$existing = '' === trim( $existing ) ? array() : preg_split( '/[\r\n]+/', $existing );
+		}
+		return array_values( array_unique( array_merge( (array) $existing, $this->get_attachments( $form_id, $context ) ) ) );
+	}
+
+	/**
 	 * Bring an entry into the common shape.
 	 *
 	 * Keys: source (adapter ID), form_id, entry_id ('' when the plugin does not store
