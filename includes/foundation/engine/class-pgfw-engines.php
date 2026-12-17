@@ -51,10 +51,15 @@ class PGFW_Engines {
 	/**
 	 * Slug of the active engine (falls back to Dompdf if the saved one is unavailable).
 	 *
+	 * Read from General settings ("PDF Render Engine"), then the pgfw_render_engine option.
+	 *
 	 * @return string
 	 */
 	public static function get_active_name() {
-		$name = (string) get_option( self::OPTION, self::DEFAULT_ENGINE );
+		$general = get_option( 'pgfw_general_settings_save', array() );
+		$name    = ( is_array( $general ) && ! empty( $general['pgfw_render_engine'] ) )
+			? (string) $general['pgfw_render_engine']
+			: (string) get_option( self::OPTION, self::DEFAULT_ENGINE );
 
 		/**
 		 * Filter the active render engine slug.
@@ -65,6 +70,21 @@ class PGFW_Engines {
 		$name = (string) apply_filters( 'pgfw_active_render_engine', $name );
 
 		return self::is_available( $name ) ? $name : self::DEFAULT_ENGINE;
+	}
+
+	/**
+	 * Available engines for a settings dropdown: slug => label.
+	 *
+	 * @return array
+	 */
+	public static function get_options() {
+		$options = array();
+		foreach ( self::get_registered() as $slug => $engine ) {
+			if ( self::is_available( $slug ) ) {
+				$options[ $slug ] = isset( $engine['label'] ) ? $engine['label'] : $slug;
+			}
+		}
+		return $options;
 	}
 
 	/**
