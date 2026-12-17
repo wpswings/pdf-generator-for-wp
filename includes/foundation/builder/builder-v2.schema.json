@@ -50,7 +50,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string" },
-        "type": { "enum": [ "text", "image", "meta", "rectangle" ] },
+        "type": { "enum": [ "text", "image", "meta", "rectangle", "signature", "field" ] },
         "frame": {
           "type": "object",
           "required": [ "x", "y", "width", "height" ],
@@ -89,7 +89,10 @@
             "source": { "type": "string", "description": "static, post_title, post_content, featured_image, meta, ..." },
             "content": { "type": "string", "description": "Text/HTML; may contain {{smart.tags}}." },
             "meta_key": { "type": "string" },
-            "label": { "type": "string" }
+            "label": { "type": "string" },
+            "field_type": { "enum": [ "", "text", "textarea", "checkbox", "select" ], "description": "Field blocks: form field type." },
+            "field_name": { "type": "string", "description": "Field blocks: PDF form field name." },
+            "options": { "type": "string", "description": "Field blocks: comma-separated dropdown options." }
           }
         },
         "conditions": {

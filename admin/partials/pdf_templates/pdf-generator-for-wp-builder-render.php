@@ -263,6 +263,10 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			return sprintf( '<div style="%s"></div>', esc_attr( $box_style ) );
 		}
 
+		if ( 'signature' === $type && class_exists( 'PGFW_Builder_Fields' ) ) {
+			return PGFW_Builder_Fields::render_signature( $block, $post, $box_style );
+		}
+
 		if ( 'image' === $type ) {
 			$src = pgfw_builder_resolve_image_source( $block, $post );
 			if ( '' === $src ) {
@@ -289,6 +293,10 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			$weight,
 			$style_val
 		);
+
+		if ( 'field' === $type && class_exists( 'PGFW_Builder_Fields' ) ) {
+			return PGFW_Builder_Fields::render_field( $block, $post, $text_style, PGFW_Builder_Fields::engine_supports_acroform() );
+		}
 
 		$label = ! empty( $block['label'] ) ? esc_html( $block['label'] ) : '';
 
