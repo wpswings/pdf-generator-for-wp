@@ -70,6 +70,11 @@ function pgfw_e2e_orders() {
 
 $pgfw_command = isset( $argv[1] ) ? $argv[1] : '';
 
+// The order spec needs WooCommerce; without it, report a skip instead of failing the whole run.
+if ( ! class_exists( 'WooCommerce' ) && in_array( $pgfw_command, array( 'setup', 'order', 'teardown' ), true ) ) {
+	pgfw_e2e_out( array( 'skip' => 'WooCommerce is not active' ) );
+}
+
 switch ( $pgfw_command ) {
 	case 'setup':
 		if ( false === get_option( PGFW_E2E_BACKUP ) ) {

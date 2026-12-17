@@ -66,6 +66,10 @@ async function invoiceAttachment( orderId ) {
 }
 
 test.describe( 'WooCommerce order email PDF', () => {
+	test.beforeEach( () => {
+		test.skip( !! state().skip, state().skip );
+	} );
+
 	test.beforeAll( async () => {
 		await mailpit.clear();
 	} );
