@@ -128,16 +128,17 @@
 		} else if ('image' === block.type) {
 			label = 'featured_image' === block.source ? 'Featured Image' : 'Image';
 		} else {
-			return '';
+			label = '';
 		}
-		return '<span class="pgfw-pdf-block__badge">' + escapeHtml(label) + '</span>';
+		var cond = hasConditions(block) ? '<span class="pgfw-pdf-block__badge pgfw-pdf-block__badge--cond" title="Conditional">' + ('hide' === block.conditions.action ? 'Hide if' : 'Show if') + '</span>' : '';
+		return (label ? '<span class="pgfw-pdf-block__badge">' + escapeHtml(label) + '</span>' : '') + cond;
 	}
 
 	function blockPreviewHtml(block) {
 		var badge = blockBadgeHtml(block);
 
 		if (block.type === 'rectangle') {
-			return '';
+			return badge;
 		}
 		if (block.type === 'image') {
 			if (block.source === 'featured_image') {
@@ -328,6 +329,89 @@
 		selectBlock(block.id);
 	}
 
+	function hasConditions(block) {
+		return !!(block.conditions && Array.isArray(block.conditions.rules) && block.conditions.rules.length);
+	}
+
+	function conditionFieldSuggestions(postType) {
+		var list = ['post.title', 'post.excerpt', 'post.status', 'post.author', 'post.categories', 'post.tags', 'post.type'];
+		metaFieldOptions(postType).forEach(function (key) {
+			list.push('meta:' + key);
+		});
+		return list;
+	}
+
+	function conditionsHtml(block) {
+		var c = block.conditions || {};
+		var rules = Array.isArray(c.rules) ? c.rules : [];
+		var ops = data.operators || {};
+		var html = '<div class="pgfw-pdf-builder-field pgfw-pdf-builder-conditions"><label>Visibility</label>';
+		html += '<datalist id="pgfw-cond-fields">' + conditionFieldSuggestions(currentPostType).map(function (f) {
+			return '<option value="' + escapeHtml(f) + '"></option>';
+		}).join('') + '</datalist>';
+		if (rules.length) {
+			html += '<div class="pgfw-pdf-builder-field--row">'
+				+ '<select data-cond="action"><option value="show"' + ('hide' !== c.action ? ' selected' : '') + '>Show if</option><option value="hide"' + ('hide' === c.action ? ' selected' : '') + '>Hide if</option></select>'
+				+ '<select data-cond="match"><option value="all"' + ('any' !== c.match ? ' selected' : '') + '>all match</option><option value="any"' + ('any' === c.match ? ' selected' : '') + '>any matches</option></select>'
+				+ '</div>';
+		} else {
+			html += '<p class="description">Always shown.</p>';
+		}
+		rules.forEach(function (rule, i) {
+			var opHtml = Object.keys(ops).map(function (k) {
+				return '<option value="' + escapeHtml(k) + '"' + (k === rule.operator ? ' selected' : '') + '>' + escapeHtml(ops[k]) + '</option>';
+			}).join('');
+			var noValue = 'empty' === rule.operator || 'not_empty' === rule.operator;
+			html += '<div class="pgfw-pdf-builder-cond-rule" data-rule="' + i + '">'
+				+ '<input type="text" list="pgfw-cond-fields" data-rule-field="field" placeholder="meta:key or post.title" value="' + escapeHtml(rule.field || '') + '" />'
+				+ '<select data-rule-field="operator">' + opHtml + '</select>'
+				+ (noValue ? '<span></span>' : '<input type="text" data-rule-field="value" placeholder="Value" value="' + escapeHtml(rule.value || '') + '" />')
+				+ '<button type="button" class="pgfw-btn pgfw-btn--ghost pgfw-cond-remove" aria-label="Remove rule">&times;</button>'
+				+ '</div>';
+		});
+		html += '<button type="button" class="pgfw-btn pgfw-btn--ghost pgfw-cond-add">+ Add condition</button></div>';
+		return html;
+	}
+
+	function bindConditions($panel, block) {
+		var ensure = function () {
+			if (!block.conditions || !Array.isArray(block.conditions.rules)) {
+				block.conditions = { action: 'show', match: 'all', rules: [] };
+			}
+			return block.conditions;
+		};
+		$panel.find('.pgfw-cond-add').on('click', function (e) {
+			e.preventDefault();
+			ensure().rules.push({ field: '', operator: 'is', value: '' });
+			renderProperties();
+			renderCanvas();
+		});
+		$panel.find('.pgfw-cond-remove').on('click', function (e) {
+			e.preventDefault();
+			ensure().rules.splice(parseInt($(this).closest('[data-rule]').data('rule'), 10), 1);
+			if (!block.conditions.rules.length) {
+				block.conditions = {};
+			}
+			renderProperties();
+			renderCanvas();
+		});
+		$panel.find('[data-cond]').on('change', function () {
+			ensure()[$(this).data('cond')] = $(this).val();
+			renderCanvas();
+		});
+		$panel.find('[data-rule-field]').on('change input', function (e) {
+			var $f = $(this);
+			var rule = ensure().rules[parseInt($f.closest('[data-rule]').data('rule'), 10)];
+			if (!rule) {
+				return;
+			}
+			rule[$f.data('rule-field')] = $f.val();
+			if ('operator' === $f.data('rule-field') && 'change' === e.type) {
+				renderProperties();
+			}
+		});
+	}
+
 	function metaFieldOptions(postType) {
 		return (data.meta_fields && data.meta_fields[postType]) || [];
 	}
@@ -420,7 +504,10 @@
 			+ '<div><label>Height</label><input type="number" min="1" data-field="height" value="' + block.height + '" /></div>'
 			+ '</div>';
 
+		html += conditionsHtml(block);
+
 		$panel.html(html);
+		bindConditions($panel, block);
 
 		$panel.find('.pgfw-color-field').wpColorPicker({
 			change: function () {

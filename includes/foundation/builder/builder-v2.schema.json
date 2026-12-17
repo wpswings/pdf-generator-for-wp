@@ -91,6 +91,28 @@
             "meta_key": { "type": "string" },
             "label": { "type": "string" }
           }
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Show or hide the block when its rules match. Field: meta:KEY or a smart tag without braces (post.title, form.field.your-email).",
+          "properties": {
+            "action": { "enum": [ "show", "hide" ] },
+            "match": { "enum": [ "all", "any" ] },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [ "field", "operator" ],
+                "additionalProperties": false,
+                "properties": {
+                  "field": { "type": "string" },
+                  "operator": { "enum": [ "is", "is_not", "contains", "not_contains", "starts_with", "ends_with", "in", "empty", "not_empty", "gt", "gte", "lt", "lte" ] },
+                  "value": { "type": "string" }
+                }
+              }
+            }
+          }
         }
       }
     }

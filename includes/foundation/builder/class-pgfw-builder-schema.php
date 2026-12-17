@@ -165,6 +165,7 @@ class PGFW_Builder_Schema {
 					'content'          => $block['data']['content'],
 					'meta_key'         => $block['data']['meta_key'],
 					'label'            => $block['data']['label'],
+					'conditions'       => $block['conditions'],
 				);
 			}
 			$pages[] = array( 'blocks' => $blocks );
@@ -303,6 +304,7 @@ class PGFW_Builder_Schema {
 				'meta_key' => isset( $data['meta_key'] ) ? sanitize_text_field( $data['meta_key'] ) : '', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				'label'    => isset( $data['label'] ) ? sanitize_text_field( $data['label'] ) : '',
 			),
+			'conditions' => isset( $block['conditions'] ) && class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::sanitize( $block['conditions'] ) : array(),
 		);
 	}
 
@@ -347,6 +349,7 @@ class PGFW_Builder_Schema {
 					'meta_key' => $v( 'meta_key', '' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 					'label'    => $v( 'label', '' ),
 				),
+				'conditions' => $v( 'conditions', array() ),
 			)
 		);
 	}

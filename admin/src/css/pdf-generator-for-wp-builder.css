@@ -555,3 +555,41 @@
         width: 100%;
     }
 }
+
+/* Conditional blocks (1.7.0). */
+.pgfw-pdf-block__badge--cond {
+	top: auto;
+	bottom: 0;
+	left: auto;
+	right: 0;
+	background: #8c5e00;
+}
+.pgfw-pdf-builder-conditions .pgfw-pdf-builder-field--row {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.pgfw-pdf-builder-cond-rule {
+	display: grid;
+	grid-template-columns: 1fr 1fr auto;
+	gap: 4px;
+	margin-bottom: 8px;
+	padding-bottom: 8px;
+	border-bottom: 1px dashed #dcdcde;
+}
+.pgfw-pdf-builder-cond-rule [data-rule-field="field"] {
+	grid-column: 1 / -1;
+}
+.pgfw-pdf-builder-conditions .pgfw-pdf-builder-field--row select {
+	flex: 1;
+	min-width: 0;
+}
+.pgfw-pdf-builder-cond-rule .pgfw-cond-remove {
+	padding: 0 10px;
+	min-height: 0;
+}
+.pgfw-pdf-builder-cond-rule input,
+.pgfw-pdf-builder-cond-rule select {
+	min-width: 0;
+	width: 100%;
+}
