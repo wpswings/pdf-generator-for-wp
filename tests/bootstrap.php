@@ -23,11 +23,32 @@ $pgfw_tests_dir = getenv( 'WP_TESTS_DIR' ) ? getenv( 'WP_TESTS_DIR' ) : $pgfw_te
 
 require_once $pgfw_tests_dir . '/includes/functions.php';
 
+// WooCommerce (for order document tests). Override with PGFW_TESTS_WC_FILE; skipped when missing.
+$pgfw_tests_wc_file = getenv( 'PGFW_TESTS_WC_FILE' ) ? getenv( 'PGFW_TESTS_WC_FILE' ) : dirname( __DIR__, 2 ) . '/woocommerce/woocommerce.php';
+
 tests_add_filter(
 	'muplugins_loaded',
-	function () {
+	function () use ( $pgfw_tests_wc_file ) {
+		if ( file_exists( $pgfw_tests_wc_file ) ) {
+			define( 'WC_TAX_ROUNDING_MODE', 'auto' );
+			define( 'WC_USE_TRANSACTIONS', false );
+			require $pgfw_tests_wc_file;
+		}
 		require dirname( __DIR__ ) . '/pdf-generator-for-wp.php';
 	}
 );
 
+tests_add_filter(
+	'setup_theme',
+	function () {
+		if ( class_exists( 'WC_Install' ) ) {
+			WC_Install::install();
+			$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			wp_roles();
+		}
+	}
+);
+
 require $pgfw_tests_dir . '/includes/bootstrap.php';
+
+require_once __DIR__ . '/class-pgfw-woo-testcase.php';
