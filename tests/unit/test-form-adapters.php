@@ -120,6 +120,15 @@ class Test_PGFW_Form_Adapters extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * CF7 keeps one submission per request; clear it so each test can submit.
+	 */
+	private function reset_cf7_submission() {
+		$property = new ReflectionProperty( 'WPCF7_Submission', 'instance' );
+		$property->setAccessible( true );
+		$property->setValue( null, null );
+	}
+
 	public function test_adapters_are_registered() {
 		$adapters = PGFW_Forms::get_adapters();
 		$this->assertInstanceOf( 'PGFW_Form_Adapter_CF7', $adapters['cf7'] );
@@ -208,6 +217,7 @@ class Test_PGFW_Form_Adapters extends WP_UnitTestCase {
 			'topics'     => array( 'PDF', 'Forms' ),
 		);
 		add_filter( 'wpcf7_skip_spam_check', '__return_true' );
+		$this->reset_cf7_submission();
 		$submission = WPCF7_Submission::get_instance( $form );
 
 		$this->assertSame( 'mail_sent', $submission->get_status(), wp_json_encode( $submission->get_invalid_fields() ) );

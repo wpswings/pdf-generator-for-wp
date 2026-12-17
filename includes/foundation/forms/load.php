@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-pgfw-form-adapter.php';
 require_once __DIR__ . '/class-pgfw-forms.php';
+require_once __DIR__ . '/class-pgfw-form-settings.php';
+require_once __DIR__ . '/class-pgfw-form-pdf.php';
+require_once __DIR__ . '/class-pgfw-form-admin.php';
 require_once __DIR__ . '/adapters/class-pgfw-form-adapter-cf7.php';
 require_once __DIR__ . '/adapters/class-pgfw-form-adapter-wpforms.php';
 require_once __DIR__ . '/adapters/class-pgfw-form-adapter-gravity.php';
@@ -36,3 +39,17 @@ add_filter(
 
 // After form plugins have registered their own hooks.
 add_action( 'init', array( 'PGFW_Forms', 'init' ), 20 );
+
+add_filter(
+	'pgfw_smart_tag_resolvers',
+	static function ( $resolvers ) {
+		if ( interface_exists( 'PGFW_Smart_Tag_Resolver' ) ) {
+			require_once __DIR__ . '/class-pgfw-smart-tag-resolver-form.php';
+			$resolvers[] = new PGFW_Smart_Tag_Resolver_Form();
+		}
+		return $resolvers;
+	}
+);
+
+PGFW_Form_PDF::init();
+PGFW_Form_Admin::init();
