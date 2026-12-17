@@ -1,0 +1,11 @@
+{
+  "name": "pgfw-e2e",
+  "private": true,
+  "description": "Playwright E2E tests for PDF Generator for WP (WooCommerce documents).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
