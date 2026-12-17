@@ -1,0 +1,20 @@
+.pgfw-lead-modal[hidden] { display: none; }
+.pgfw-lead-modal { position: fixed; inset: 0; z-index: 999999; display: flex; align-items: center; justify-content: center; }
+.pgfw-lead-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.pgfw-lead-dialog { position: relative; box-sizing: border-box; width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; background: #fff; color: #1d2327; border-radius: 8px; padding: 28px 28px 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); font-size: 15px; line-height: 1.5; }
+.pgfw-lead-dialog h1, .pgfw-lead-dialog h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; }
+.pgfw-lead-desc, .pgfw-lead-doc { margin: 0 0 16px; color: #50575e; }
+.pgfw-lead-doc { font-weight: 600; color: #1d2327; }
+.pgfw-lead-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #50575e; padding: 4px 8px; }
+.pgfw-lead-field { margin: 0 0 12px; }
+.pgfw-lead-field label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 14px; }
+.pgfw-lead-field input { box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1px solid #8c8f94; border-radius: 4px; font-size: 15px; }
+.pgfw-lead-consent { font-size: 13px; color: #3c434a; margin: 0 0 14px; }
+.pgfw-lead-consent input { margin-right: 6px; }
+.pgfw-lead-hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.pgfw-lead-submit { width: 100%; padding: 11px 16px; border: 0; border-radius: 4px; background: #2271b1; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.pgfw-lead-submit[disabled] { opacity: .6; cursor: wait; }
+.pgfw-lead-errors { background: #fcf0f1; border-left: 4px solid #d63638; padding: 8px 12px; margin: 0 0 14px; font-size: 14px; }
+.pgfw-lead-errors p { margin: 2px 0; }
+body.pgfw-lead-page { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f0f0f1; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.pgfw-lead-back { margin: 10px 0 0; font-size: 14px; }
