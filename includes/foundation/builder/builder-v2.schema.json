@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpswings.com/schemas/pgfw-builder-v2.json",
+  "title": "PDF Generator for WP – Builder document v2",
+  "type": "object",
+  "required": [ "schema", "version", "pages" ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "pgfw-builder" },
+    "version": { "const": 2 },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unit": { "const": "px" },
+        "width": { "type": "integer", "minimum": 10 },
+        "height": { "type": "integer", "minimum": 10 },
+        "background": { "type": "string", "pattern": "^(#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?)?$" }
+      }
+    },
+    "watermark": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enable": { "type": "boolean" },
+        "text": { "type": "string" },
+        "color": { "type": "string" },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1 },
+        "font_size": { "type": "integer", "minimum": 10 }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [ "blocks" ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "blocks": { "type": "array", "items": { "$ref": "#/$defs/block" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "required": [ "type", "frame" ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "enum": [ "text", "image", "meta", "rectangle" ] },
+        "frame": {
+          "type": "object",
+          "required": [ "x", "y", "width", "height" ],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "font_size": { "type": "integer", "minimum": 1 },
+            "color": { "type": "string" },
+            "align": { "enum": [ "left", "center", "right" ] },
+            "bold": { "type": "boolean" },
+            "italic": { "type": "boolean" },
+            "background": { "type": "string" },
+            "border": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "width": { "type": "integer", "minimum": 0 },
+                "color": { "type": "string" }
+              }
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": { "type": "string", "description": "static, post_title, post_content, featured_image, meta, ..." },
+            "content": { "type": "string", "description": "Text/HTML; may contain {{smart.tags}}." },
+            "meta_key": { "type": "string" },
+            "label": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
