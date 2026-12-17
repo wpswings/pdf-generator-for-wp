@@ -32,3 +32,8 @@ add_filter(
 	10,
 	4
 );
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once __DIR__ . '/class-pgfw-cli.php';
+	WP_CLI::add_command( 'pgfw', 'PGFW_CLI' );
+}

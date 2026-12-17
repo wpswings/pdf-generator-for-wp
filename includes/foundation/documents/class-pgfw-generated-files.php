@@ -188,6 +188,30 @@ class PGFW_Generated_Files {
 	}
 
 	/**
+	 * Re-read hash and size of a row's file (after it was rewritten) and stamp the time.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool
+	 */
+	public static function refresh( $id ) {
+		global $wpdb;
+		$row = self::get( $id );
+		if ( ! $row || ! is_readable( $row['path'] ) ) {
+			return false;
+		}
+		clearstatcache( true, $row['path'] );
+		return false !== $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			self::table(),
+			array(
+				'hash'       => hash_file( 'sha256', $row['path'] ),
+				'size'       => (int) filesize( $row['path'] ),
+				'created_at' => current_time( 'mysql', true ),
+			),
+			array( 'id' => (int) $id )
+		);
+	}
+
+	/**
 	 * Delete a row and, optionally, its file.
 	 *
 	 * @param int  $id          Row ID.
