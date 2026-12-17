@@ -58,6 +58,12 @@ interface PGFW_Engine_Interface {
 	/**
 	 * Load the HTML to render.
 	 *
+	 * Engines pass the HTML through the pgfw_engine_html filter first:
+	 *
+	 *     apply_filters( 'pgfw_engine_html', string $html, PGFW_Engine_Interface $engine )
+	 *
+	 * (used e.g. by the dynamic watermark).
+	 *
 	 * @param string $html     HTML document.
 	 * @param string $encoding Encoding.
 	 * @return void

@@ -86,6 +86,8 @@ class PGFW_Engine_Dompdf extends PGFW_Engine_Base {
 	 * @return void
 	 */
 	public function load_html( $html, $encoding = 'UTF-8' ) {
+		/** This filter is documented in includes/foundation/engine/interface-pgfw-engine.php */
+		$html = (string) apply_filters( 'pgfw_engine_html', $html, $this );
 		$this->dompdf->loadHtml( $html, $encoding );
 	}
 
