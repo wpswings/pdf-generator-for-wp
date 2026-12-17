@@ -211,6 +211,16 @@ class Pdf_Generator_For_Wp_Common {
 		$pgfw_body_post_template = array_key_exists( 'pgfw_body_post_template', $body_settings_arr ) ? $body_settings_arr['pgfw_body_post_template'] : 'template1';
 		$pgfw_body_spcl_char_support = array_key_exists( 'pgfw_body_spcl_char_support', $body_settings_arr ) ? $body_settings_arr['pgfw_body_spcl_char_support'] : '';
 		$post_id                 = is_array( $prod_id ) ? $prod_id[0] : $prod_id;
+		$pgfw_events             = class_exists( 'PGFW_Events' ) && 'preview' !== $pgfw_generate_mode;
+		if ( $pgfw_events ) {
+			PGFW_Events::push(
+				array(
+					'source'    => 'post',
+					'object_id' => (int) $post_id,
+					'mode'      => $pgfw_generate_mode,
+				)
+			);
+		}
 		if ( 'preview' === $pgfw_generate_mode ) {
 			require_once $template;
 		} elseif ( 'page' === get_post_type( $post_id ) ) {
@@ -407,6 +417,9 @@ class Pdf_Generator_For_Wp_Common {
 		$output       = $pdf_engine->output();
 		if ( 'download_locally' === $pgfw_generate_mode ) {
 			$path = $upload_basedir . $document_name . '.pdf';
+			if ( $pgfw_events ) {
+				PGFW_Events::legacy_generated( $prod_id, $pgfw_generate_mode, '', strlen( $output ) );
+			}
 			$pdf_engine->stream(
 				$document_name . '.pdf',
 				array(
@@ -415,6 +428,9 @@ class Pdf_Generator_For_Wp_Common {
 			);
 		} elseif ( 'open_window' === $pgfw_generate_mode ) {
 			$path = $upload_basedir . $document_name . '.pdf';
+			if ( $pgfw_events ) {
+				PGFW_Events::legacy_generated( $prod_id, $pgfw_generate_mode, '', strlen( $output ) );
+			}
 					@ob_end_clean(); // phpcs:ignore
 			$pdf_engine->stream(
 				$document_name . '.pdf',
@@ -431,6 +447,9 @@ class Pdf_Generator_For_Wp_Common {
 				@unlink( $path ); // phpcs:ignore
 			}
 			@file_put_contents( $path, $output ); // phpcs:ignore
+			if ( $pgfw_events ) {
+				PGFW_Events::legacy_generated( $prod_id, $pgfw_generate_mode, $path, strlen( $output ) );
+			}
 			wp_mail( $email, __( 'document form site', 'pdf-generator-for-wp' ), __( 'Please find these attachment', 'pdf-generator-for-wp' ), '', array( $path ) );
 		} elseif ( 'bulk' === $pgfw_generate_mode ) {
 			if ( 'continuous_on_same_page' === $mode ) {
@@ -441,6 +460,10 @@ class Pdf_Generator_For_Wp_Common {
 			}
 			if ( ! file_exists( $path ) ) {
 				@file_put_contents( $path, $output ); // phpcs:ignore
+			}
+			if ( $pgfw_events ) {
+				PGFW_Events::legacy_generated( $prod_id, $pgfw_generate_mode, $path, strlen( $output ) );
+				PGFW_Events::pop();
 			}
 			return $document_name;
 		} elseif ( 'preview' === $pgfw_generate_mode ) {
@@ -453,6 +476,9 @@ class Pdf_Generator_For_Wp_Common {
 				)
 			);
 			return;
+		}
+		if ( $pgfw_events ) {
+			PGFW_Events::pop();
 		}
 		do_action( 'wps_pgfw_update_pdf_details_indb', $prod_id, $user_name, $email );
 	}

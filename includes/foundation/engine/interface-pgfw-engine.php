@@ -82,6 +82,9 @@ interface PGFW_Engine_Interface {
 	/**
 	 * Render the loaded HTML.
 	 *
+	 * Engines fire do_action( 'pgfw_before_render', $engine, $context ) before rendering and
+	 * do_action( 'pgfw_after_render', $engine, $context ) after it.
+	 *
 	 * @return void
 	 */
 	public function render();
