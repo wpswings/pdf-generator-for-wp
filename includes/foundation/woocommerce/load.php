@@ -15,6 +15,26 @@ require_once __DIR__ . '/class-pgfw-woo-document-number.php';
 require_once __DIR__ . '/class-pgfw-woo-documents.php';
 require_once __DIR__ . '/class-pgfw-woo-email-attachments.php';
 
+/**
+ * Order smart tags: {{order.*}}, {{customer.*}}, {{items.*}}, {{totals.*}}, {{tax.*}}.
+ * Context: pgfw_parse_smart_tags( $text, array( 'order' => $order ) ).
+ */
+add_filter(
+	'pgfw_smart_tag_resolvers',
+	function ( $resolvers ) {
+		if ( ! class_exists( 'WC_Order' ) || ! interface_exists( 'PGFW_Smart_Tag_Resolver' ) ) {
+			return $resolvers;
+		}
+		require_once __DIR__ . '/smart-tags/class-pgfw-smart-tag-resolver-order-base.php';
+		foreach ( array( 'order', 'customer', 'items', 'totals', 'tax' ) as $pgfw_group ) {
+			require_once __DIR__ . '/smart-tags/class-pgfw-smart-tag-resolver-' . $pgfw_group . '.php';
+			$pgfw_class  = 'PGFW_Smart_Tag_Resolver_' . ucfirst( $pgfw_group );
+			$resolvers[] = new $pgfw_class();
+		}
+		return $resolvers;
+	}
+);
+
 add_action( 'woocommerce_loaded', array( 'PGFW_Woo_Email_Attachments', 'init' ) );
 if ( did_action( 'woocommerce_loaded' ) ) {
 	PGFW_Woo_Email_Attachments::init();
