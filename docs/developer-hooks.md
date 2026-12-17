@@ -1,0 +1,251 @@
+# PDF Generator for WP – Developer guide
+
+This guide covers the REST API, WP-CLI, outgoing webhooks and the PHP hooks of PDF Generator for WP (1.7+).
+
+- [REST API v2](#rest-api-v2)
+- [WP-CLI](#wp-cli)
+- [Webhooks](#webhooks)
+- [Core hooks](#core-hooks)
+- [Hook reference by feature](#hook-reference-by-feature)
+
+---
+
+## REST API v2
+
+Base: `https://example.com/wp-json/pgfw/v2`
+
+**Authentication:** any WordPress REST method works. Application Passwords (WP Admin → Users → Profile → Application Passwords) with HTTP Basic auth is the simplest.
+
+Users need the `edit_posts` capability (filter `pgfw_api_capability`). A user sees and deletes only their own documents; administrators see all of them.
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/generate` | Create a PDF from `post_id` or `html`. Answers `201` and a `Location` header. |
+| GET | `/documents` | List documents. Parameters: `page`, `per_page` (≤100), `post_id`, `source`, `author` (admins only). Total in `X-WP-Total`. |
+| GET | `/documents/{id}` | One document. Add `share=true` for a signed link. |
+| GET | `/documents/{id}/download` | The PDF file itself. |
+| DELETE | `/documents/{id}` | Delete the row and the file. |
+
+### `POST /generate`
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `post_id` | int | A post, page or product. Same output as its *Download PDF* button. The post must be readable by the user and pass the *Access by plan* rules. |
+| `html` | string | Instead of `post_id`. Needs `unfiltered_html`. Remote images are off unless `pgfw_api_html_remote` returns true. |
+| `title`, `filename` | string | |
+| `paper`, `orientation` | string | `a4`, `letter`…; `portrait` or `landscape`. |
+| `expires` | int | Minutes until the file is deleted (0 = keep it). |
+| `return` | `url`/`base64` | `base64` adds the PDF itself as `content`. |
+| `share`, `share_ttl` | bool, int | Adds `share_url`: a signed link that works without login, valid for `share_ttl` minutes (default 60). |
+
+```bash
+curl -u "admin:abcd efgh ijkl mnop qrst uvwx" \
+  -H "Content-Type: application/json" \
+  -d '{"post_id":42,"share":true}' \
+  https://example.com/wp-json/pgfw/v2/generate
+```
+
+```json
+{
+  "id": 12, "source": "post", "source_id": 42, "filename": "hello-world.pdf",
+  "size": 2524, "hash": "…", "author": 1,
+  "created_at": "2026-12-17T13:09:47", "expires_at": null, "exists": true,
+  "download_url": "https://example.com/wp-json/pgfw/v2/documents/12/download",
+  "share_url": "https://example.com/?pgfw_secure=…"
+}
+```
+
+Errors use the usual REST format, with these statuses:
+- `401`: not logged in.
+- `403`: not allowed.
+- `404`: unknown post or document. Documents of other users also answer 404.
+- `400`: neither `post_id` nor `html` was sent.
+
+Files are stored in `wp-content/uploads/pgfw-api/` (not readable from the web). The `pgfw_purge_expired_files` cron purges expired ones.
+
+---
+
+## WP-CLI
+
+```bash
+wp pgfw generate --post=42 [--output=./] [--expires=60] [--porcelain]
+wp pgfw bulk [--type=product] [--status=publish] [--ids=1,2,3] [--limit=50] [--output-dir=./pdfs] [--format=table|csv|json|ids]
+wp pgfw regenerate [<id>...] [--post=42] [--all] [--catalog]
+wp pgfw list [--source=post] [--post=42] [--format=table|csv|json|ids|count]
+wp pgfw delete <id>...
+```
+
+- `bulk` keeps going when a post fails and reports the failures at the end.
+- `regenerate` rewrites stored post PDFs in place: the document IDs and links stay the same.
+- `--catalog` rebuilds the WooCommerce product catalog.
+- Add the global `--user=<login>` to make that user the owner of the documents.
+
+The WP-CLI commands use the same storage as the REST API.
+
+---
+
+## Webhooks
+
+WP Admin → WP Swings → PDF Generator → **Webhooks**.
+
+**Events:** `document.generated`, `document.downloaded`, `document.emailed`.
+
+**Sources (optional filter):**
+- `post`: the Download PDF button, email and bulk;
+- `api`: the REST API and WP-CLI;
+- `woo`, `form`, `catalog`;
+- `signed_link`: signed links and the secure viewer.
+
+Each delivery is a `POST` with a JSON body:
+
+```json
+{
+  "id": "5d1c…-uuid",
+  "event": "document.generated",
+  "created_at": "2026-12-17T13:09:47+00:00",
+  "site": { "name": "My shop", "url": "https://example.com/" },
+  "document": {
+    "source": "woo", "object_id": 1234, "filename": "invoice-1234.pdf", "size": 48211,
+    "mode": "", "document_type": "invoice",
+    "download_url": "https://example.com/?pgfw_secure=…"
+  },
+  "user": { "id": 7, "email": "jane@example.com", "name": "Jane" }
+}
+```
+
+What `document` contains depends on the source:
+- posts add `title` and `permalink`;
+- emails add `to` and `subject`;
+- API documents add `document_id`.
+
+`download_url` is only present when *Include a signed download link* is ticked.
+
+**Headers:**
+- `X-PGFW-Event`;
+- `X-PGFW-Delivery` (unique per delivery; use it to drop duplicates);
+- `X-PGFW-Signature: sha256=<hex>`, when a secret is set.
+
+**Delivery:**
+- In the background (Action Scheduler).
+- Any 2xx counts as success.
+- Failures are retried up to 3 times, after 1 and then 5 minutes.
+- The last 50 deliveries are shown in the tab.
+- **Send test** sends the event `webhook.test`.
+
+Verify the signature (PHP):
+
+```php
+$body     = file_get_contents( 'php://input' );
+$expected = 'sha256=' . hash_hmac( 'sha256', $body, 'your-secret' );
+if ( ! hash_equals( $expected, $_SERVER['HTTP_X_PGFW_SIGNATURE'] ?? '' ) ) {
+	http_response_code( 401 );
+	exit;
+}
+```
+
+Node.js:
+
+```js
+const crypto = require('crypto');
+const expected = 'sha256=' + crypto.createHmac('sha256', SECRET).update(rawBody).digest('hex');
+const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(req.get('X-PGFW-Signature') || ''));
+```
+
+Filters: `pgfw_webhook_payload( $payload, $event, $hook )`, `pgfw_webhook_request_args( $args, $hook )`.
+
+Webhook requests use `wp_safe_remote_post()`, so local and private addresses are refused unless you allow them with `http_request_host_is_external`.
+
+---
+
+## Core hooks
+
+These work for every document, whichever engine (Dompdf, or mPDF with PRO) and whichever source.
+
+### `pgfw_document_html` (filter)
+
+Change the HTML right before it is rendered.
+
+```php
+add_filter( 'pgfw_document_html', function ( $html, $context, $engine ) {
+	// $context: [ 'source' => 'post', 'object_id' => 42, 'mode' => 'download_locally' ] (may be empty)
+	return str_replace( '</body>', '<p style="font-size:8px">Printed ' . gmdate( 'Y-m-d' ) . '</p></body>', $html );
+}, 10, 3 );
+```
+
+`pgfw_engine_html( $html, $engine )` is the lower-level filter, applied by each engine. The dynamic watermark uses it.
+
+### `pgfw_before_render` / `pgfw_after_render` (actions)
+
+```php
+add_action( 'pgfw_before_render', function ( $engine, $context ) {
+	$dompdf = $engine->get_native(); // Dompdf\Dompdf or \Mpdf\Mpdf
+}, 10, 2 );
+```
+
+### `pgfw_after_generate` / `pgfw_after_download` / `pgfw_after_email` (actions)
+
+These are standard events with one payload shape. Webhooks are built on them.
+
+```php
+add_action( 'pgfw_after_generate', function ( array $event ) {
+	// $event = [ 'source', 'object_id', 'path', 'filename', 'size', 'mode', 'user_id', 'extra', 'time' ]
+	if ( 'woo' === $event['source'] ) {
+		my_archive_copy( $event['path'] );
+	}
+} );
+```
+
+When each event fires:
+- `pgfw_after_download` fires when a PDF is sent to a browser: the Download PDF button (download or open in the browser), signed links, and REST downloads.
+- `pgfw_after_email` fires once for each PDF from this plugin attached to an email that was sent successfully (`wp_mail_succeeded`).
+- `pgfw_document_event( $event, $type )` can change an event or drop it (return `false`).
+
+### Engines
+
+| Hook | Type | Use |
+|---|---|---|
+| `pgfw_render_engines( $engines )` | filter | Register an engine class (`PGFW_Engine_Interface`). |
+| `pgfw_active_render_engine( $name )` | filter | Choose the engine. |
+| `pgfw_render_engine_instance( $engine, $options )` | filter | Configure or replace the engine instance. |
+
+```php
+$engine = pgfw_get_engine( [ 'remote' => true ] );
+$engine->load_html( '<h1>Hello</h1>' );
+$engine->set_paper( 'a4', 'portrait' );
+$engine->render();
+file_put_contents( $path, $engine->output() );
+```
+
+### Generating from PHP
+
+```php
+$id  = PGFW_Pdf_Service::generate_post( 42, [ 'expires' => 60 ] );         // int|WP_Error
+$id  = PGFW_Pdf_Service::generate_html( '<h1>Quote</h1>', [ 'title' => 'Quote 7' ] );
+$row = PGFW_Generated_Files::get( $id );                                   // path, size, hash …
+$url = pgfw_signed_url( 'file', $id, [ 'ttl' => HOUR_IN_SECONDS, 'user' => 0 ] );
+```
+
+### Background jobs
+
+`pgfw_register_jobs` → `PGFW_Job::register( 'my_job', $callback )`; then `PGFW_Job::dispatch( 'my_job', $payload )`. There are also `pgfw_job_before_run` and `pgfw_job_after_run`.
+
+---
+
+## Hook reference by feature
+
+| Feature | Filters | Actions |
+|---|---|---|
+| REST API / CLI | `pgfw_api_capability`, `pgfw_api_document_data`, `pgfw_api_html_remote` | `pgfw_api_document_generated`, `pgfw_api_document_downloaded`, `pgfw_api_document_deleted`, `pgfw_api_document_regenerated` |
+| Events / webhooks | `pgfw_document_html`, `pgfw_document_event`, `pgfw_is_plugin_pdf`, `pgfw_webhook_payload`, `pgfw_webhook_request_args` | `pgfw_after_generate`, `pgfw_after_download`, `pgfw_after_email`, `pgfw_before_render`, `pgfw_after_render` |
+| WooCommerce documents | `pgfw_woo_document_types`, `pgfw_woo_document_html`, `pgfw_woo_document_template`, `pgfw_woo_document_template_args`, `pgfw_woo_document_paper`, `pgfw_woo_document_file_name`, `pgfw_woo_email_documents`, `pgfw_invoice_number`, `pgfw_credit_note_number`, `pgfw_my_account_document_links`, `pgfw_woo_bulk_print_types`, `pgfw_woo_bulk_print_limit` | `pgfw_woo_document_generated`, `pgfw_invoice_number_reset` |
+| Form PDFs | `pgfw_form_adapters`, `pgfw_form_entry`, `pgfw_form_field_value`, `pgfw_form_all_fields_html`, `pgfw_form_pdf_html`, `pgfw_form_pdf_template`, `pgfw_form_pdf_paper`, `pgfw_form_pdf_settings`, `pgfw_form_attachments` | `pgfw_form_submitted`, `pgfw_form_submitted_{plugin}`, `pgfw_form_pdf_generated` |
+| Smart tags | `pgfw_smart_tag_resolvers`, `pgfw_smart_tag_value`, `pgfw_smart_tag_modifier_{name}`, `pgfw_field_smart_tags`, `pgfw_field_smart_tag_value`, `pgfw_jetengine_fields`, `pgfw_smart_tag_allow_protected_meta` | |
+| PDF builder | `pgfw_builder_block_types`, `pgfw_builder_block_visible`, `pgfw_builder_condition_value`, `pgfw_builder_acroform`, `pgfw_builder_signature_source` | `pgfw_builder_migrated` |
+| Product catalog | `pgfw_catalog_settings`, `pgfw_catalog_query_args`, `pgfw_catalog_max_products`, `pgfw_catalog_product`, `pgfw_catalog_data`, `pgfw_catalog_html`, `pgfw_catalog_template`, `pgfw_catalog_paper`, `pgfw_catalog_page_numbers`, `pgfw_catalog_image_src`, `pgfw_catalog_placeholder_image`, `pgfw_catalog_description_words`, `pgfw_catalog_public_download`, `pgfw_catalog_cache_key_parts` | `pgfw_catalog_generated` |
+| Secure viewer / watermark / signed links | `pgfw_secure_settings`, `pgfw_secure_viewer_data`, `pgfw_secure_can_share_file`, `pgfw_secure_pdf_post_allowed`, `pgfw_secure_pdf_denied_html`, `pgfw_signed_link_post_available`, `pgfw_watermark_apply`, `pgfw_watermark_text`, `pgfw_watermark_placeholders`, `pgfw_watermark_ip`, `pgfw_watermark_html` | `pgfw_signed_link_deliver` |
+| Lead gate / CRM | `pgfw_lead_settings`, `pgfw_lead_gate_required`, `pgfw_lead_rate_limit`, `pgfw_lead_push_providers`, `pgfw_lead_push_custom`, `pgfw_lead_webhook_payload` | `pgfw_lead_captured`, `pgfw_lead_pushed` |
+| Access by plan | `pgfw_access_rule`, `pgfw_access_can`, `pgfw_access_user_plans`, `pgfw_access_user_subscriptions`, `pgfw_access_denied_html`, `pgfw_access_post_types`, `pgfw_access_has_membership`, `pgfw_access_has_subscriptions` | |
+| Settings REST (v1) | `pgfw_rest_settings_groups` | `pgfw_rest_settings_updated` |
+| Legacy (1.x) | `pgfw_pdf_download_button_filter` and the `wps_pgfw_*` hooks | `wps_pgfw_update_pdf_details_indb` |
+
+Each hook is documented with its parameters in a docblock next to its `apply_filters()` or `do_action()` call.

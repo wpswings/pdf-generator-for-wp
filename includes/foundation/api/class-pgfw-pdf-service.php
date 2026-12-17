@@ -108,7 +108,11 @@ class PGFW_Pdf_Service {
 			$common = new Pdf_Generator_For_Wp_Common( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
 			$level  = ob_get_level();
 			ob_start();
-			$name = $common->pgfw_generate_pdf_from_library( array( (int) $post_id ), 'bulk', 'continuous_on_same_page' );
+			$run  = function () use ( $common, $post_id ) {
+				return $common->pgfw_generate_pdf_from_library( array( (int) $post_id ), 'bulk', 'continuous_on_same_page' );
+			};
+			// The API reports its own event (pgfw_api_document_generated), not the legacy one.
+			$name = class_exists( 'PGFW_Events' ) ? PGFW_Events::quietly( $run ) : $run();
 			self::end_buffers( $level );
 			$bytes = $engine ? (string) $engine->output() : '';
 		} catch ( \Throwable $e ) {
@@ -187,6 +191,16 @@ class PGFW_Pdf_Service {
 		 */
 		do_action( 'pgfw_api_document_generated', $id, $object_type, (int) $object_id );
 		return $id;
+	}
+
+	/**
+	 * Download name of a stored file (without the random suffix).
+	 *
+	 * @param string $path Stored path.
+	 * @return string
+	 */
+	public static function download_name( $path ) {
+		return sanitize_file_name( (string) preg_replace( '/-[a-z0-9]{12}\.pdf$/', '.pdf', basename( (string) $path ) ) );
 	}
 
 	/**

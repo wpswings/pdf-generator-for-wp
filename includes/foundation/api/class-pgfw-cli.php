@@ -420,7 +420,7 @@ class PGFW_CLI {
 	 * @return string
 	 */
 	private function name( array $row ) {
-		return (string) preg_replace( '/-[a-z0-9]{12}\.pdf$/', '.pdf', basename( (string) $row['path'] ) );
+		return PGFW_Pdf_Service::download_name( $row['path'] );
 	}
 
 	/**
