@@ -182,17 +182,28 @@ class PGFW_Woo_Document_Number {
 	 * @return int
 	 */
 	public static function next_sequence( $timestamp ) {
-		global $wpdb;
-
 		add_option( self::COUNTER_OPTION, 0, '', false );
 		self::maybe_start_new_period( $timestamp );
 
-		// Read-and-increment in one statement: LAST_INSERT_ID( expr ) returns this connection's value.
-		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = LAST_INSERT_ID( CAST( option_value AS UNSIGNED ) + 1 ) WHERE option_name = %s", self::COUNTER_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$sequence = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return self::increment( self::COUNTER_OPTION );
+	}
 
-		self::flush_option_cache( self::COUNTER_OPTION );
-		return max( 1, $sequence );
+	/**
+	 * Atomically increment a numeric option and return the new value.
+	 *
+	 * @param string $option Option name.
+	 * @return int
+	 */
+	public static function increment( $option ) {
+		global $wpdb;
+
+		add_option( $option, 0, '', false );
+		// Read-and-increment in one statement: LAST_INSERT_ID( expr ) returns this connection's value.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = LAST_INSERT_ID( CAST( option_value AS UNSIGNED ) + 1 ) WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$value = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		self::flush_option_cache( $option );
+		return max( 1, $value );
 	}
 
 	/**
