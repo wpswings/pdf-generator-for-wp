@@ -292,6 +292,24 @@ class PGFW_Secure_Viewer {
 			if ( ! $post_id || ! get_post( $post_id ) ) {
 				return '';
 			}
+
+			/**
+			 * Filter whether the current visitor may see a post's PDF through [pgfw_secure_pdf].
+			 *
+			 * @since 1.7.0
+			 * @param bool $allowed Allowed.
+			 * @param int  $post_id Post ID.
+			 */
+			if ( ! apply_filters( 'pgfw_secure_pdf_post_allowed', true, $post_id ) ) {
+				/**
+				 * Filter the HTML shown instead of [pgfw_secure_pdf] when the visitor has no access.
+				 *
+				 * @since 1.7.0
+				 * @param string $html    HTML.
+				 * @param int    $post_id Post ID.
+				 */
+				return (string) apply_filters( 'pgfw_secure_pdf_denied_html', '', $post_id );
+			}
 			$url = PGFW_Signed_Links::url( 'post', $post_id, $args );
 		}
 
