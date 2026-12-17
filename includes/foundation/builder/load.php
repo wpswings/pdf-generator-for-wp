@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-pgfw-builder-schema.php';
 require_once __DIR__ . '/class-pgfw-builder-conditions.php';
+require_once __DIR__ . '/class-pgfw-builder-fields.php';
 require_once __DIR__ . '/class-pgfw-builder-migration.php';
 
 add_action( 'plugins_loaded', array( 'PGFW_Builder_Migration', 'maybe_migrate' ), 20 );

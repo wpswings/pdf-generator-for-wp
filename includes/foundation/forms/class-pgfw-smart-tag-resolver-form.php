@@ -42,6 +42,7 @@ class PGFW_Smart_Tag_Resolver_Form implements PGFW_Smart_Tag_Resolver {
 			'all_fields' => __( 'Table of all fields (HTML)', 'pdf-generator-for-wp' ),
 			'field.KEY'  => __( 'Value of a field, e.g. {{form.field.your-email}}', 'pdf-generator-for-wp' ),
 			'label.KEY'  => __( 'Label of a field', 'pdf-generator-for-wp' ),
+			'image.KEY'  => __( 'Image / signature field as an image (HTML)', 'pdf-generator-for-wp' ),
 			'meta.KEY'   => __( 'Submission meta: remote_ip, source_url, ...', 'pdf-generator-for-wp' ),
 		);
 	}
@@ -63,6 +64,10 @@ class PGFW_Smart_Tag_Resolver_Form implements PGFW_Smart_Tag_Resolver {
 		if ( 0 === strpos( $key, 'field.' ) ) {
 			$field = $this->find_field( $fields, substr( $key, 6 ) );
 			return $field ? (string) $field['value'] : '';
+		}
+		if ( 0 === strpos( $key, 'image.' ) ) {
+			$field = $this->find_field( $fields, substr( $key, 6 ) );
+			return $field ? $this->images( (string) $field['value'] ) : '';
 		}
 		if ( 0 === strpos( $key, 'label.' ) ) {
 			$field = $this->find_field( $fields, substr( $key, 6 ) );
@@ -98,7 +103,24 @@ class PGFW_Smart_Tag_Resolver_Form implements PGFW_Smart_Tag_Resolver {
 	 * @return bool
 	 */
 	public function is_html( $key ) {
-		return 'all_fields' === $key;
+		return 'all_fields' === $key || 0 === strpos( $key, 'image.' );
+	}
+
+	/**
+	 * <img> tags for image/signature URLs or data URLs in a field value.
+	 *
+	 * @param string $value Field value (one or more, comma or newline separated).
+	 * @return string
+	 */
+	private function images( $value ) {
+		$html = '';
+		foreach ( preg_split( '/[\r\n,]+(?=\s*(?:https?:|data:|\/\/))/', $value ) as $src ) {
+			$src = class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_image_source( $src ) : esc_url_raw( trim( $src ) );
+			if ( '' !== $src ) {
+				$html .= '<img src="' . esc_attr( $src ) . '" alt="" style="max-width:100%;max-height:120px;" />';
+			}
+		}
+		return $html;
 	}
 
 	/**

@@ -593,3 +593,38 @@
 	min-width: 0;
 	width: 100%;
 }
+
+/* Signature and form field blocks (1.7.0). */
+.pgfw-signature-pad {
+	display: block;
+	width: 100%;
+	max-width: 300px;
+	height: auto;
+	aspect-ratio: 300 / 110;
+	border: 1px dashed #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	cursor: crosshair;
+	touch-action: none;
+	margin-bottom: 6px;
+}
+.pgfw-pdf-block__signature {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	height: 100%;
+	border-bottom: 1px solid #333;
+	box-sizing: border-box;
+}
+.pgfw-pdf-block__field {
+	height: 100%;
+	box-sizing: border-box;
+	border: 1px solid #8c8f94;
+	background: #f6f7f7;
+	padding: 2px 4px;
+	overflow: hidden;
+}
+.pgfw-pdf-block__field--checkbox {
+	border: 0;
+	background: transparent;
+}

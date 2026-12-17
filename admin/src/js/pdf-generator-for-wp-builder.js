@@ -80,7 +80,7 @@
 			x: 40,
 			y: 40,
 			width: type === 'image' ? 150 : (type === 'rectangle' ? 200 : 220),
-			height: type === 'image' ? 150 : (type === 'rectangle' ? 4 : 30),
+			height: type === 'image' ? 150 : (type === 'rectangle' ? 4 : (type === 'signature' ? 80 : (type === 'field' ? 40 : 30))),
 			font_size: 14,
 			color: '#000000',
 			align: 'left',
@@ -89,10 +89,13 @@
 			background_color: type === 'rectangle' ? '#dddddd' : '',
 			border_width: 0,
 			border_color: '#000000',
-			source: type === 'image' ? 'featured_image' : (type === 'text' ? 'static' : ''),
+			source: type === 'image' ? 'featured_image' : (type === 'text' ? 'static' : (type === 'signature' ? 'drawn' : '')),
 			content: type === 'text' ? 'Text' : '',
 			meta_key: '',
-			label: ''
+			label: type === 'signature' ? 'Signature' : '',
+			field_type: type === 'field' ? 'text' : '',
+			field_name: type === 'field' ? 'field_' + blockCounter : '',
+			options: ''
 		};
 	}
 
@@ -127,6 +130,10 @@
 			label = 'Meta: ' + (block.meta_key || '(none selected)');
 		} else if ('image' === block.type) {
 			label = 'featured_image' === block.source ? 'Featured Image' : 'Image';
+		} else if ('signature' === block.type) {
+			label = 'field' === block.source ? 'Signature: ' + (block.meta_key || '(no field)') : 'Signature';
+		} else if ('field' === block.type) {
+			label = ((data.field_types || {})[block.field_type] || 'Field') + ': ' + (block.field_name || '');
 		} else {
 			label = '';
 		}
@@ -139,6 +146,14 @@
 
 		if (block.type === 'rectangle') {
 			return badge;
+		}
+		if (block.type === 'signature') {
+			var sig = ('field' !== block.source && /^data:image\//.test(block.content || '')) ? '<img src="' + escapeHtml(block.content) + '" alt="" style="max-width:100%;max-height:100%;" />' : '<span class="pgfw-pdf-block__placeholder">&#9998; ' + escapeHtml(block.label || 'Signature') + '</span>';
+			return badge + '<div class="pgfw-pdf-block__signature">' + sig + '</div>';
+		}
+		if (block.type === 'field') {
+			var mark = 'checkbox' === block.field_type ? '&#9744; ' + escapeHtml(block.label || '') : escapeHtml(block.content || block.label || '');
+			return badge + '<div class="pgfw-pdf-block__field pgfw-pdf-block__field--' + escapeHtml(block.field_type || 'text') + '">' + mark + '</div>';
 		}
 		if (block.type === 'image') {
 			if (block.source === 'featured_image') {
@@ -329,6 +344,103 @@
 		selectBlock(block.id);
 	}
 
+	function bindSignaturePad($panel, block) {
+		var canvas = $panel.find('.pgfw-signature-pad').get(0);
+		if (!canvas) {
+			return;
+		}
+		var ctx = canvas.getContext('2d');
+		var drawing = false;
+		var dirty = false;
+		ctx.lineWidth = 2;
+		ctx.lineCap = 'round';
+		ctx.lineJoin = 'round';
+		ctx.strokeStyle = '#111111';
+		if (/^data:image\//.test(block.content || '')) {
+			var img = new Image();
+			img.onload = function () {
+				var scale = Math.min(canvas.width / img.width, canvas.height / img.height, 1);
+				ctx.drawImage(img, (canvas.width - img.width * scale) / 2, (canvas.height - img.height * scale) / 2, img.width * scale, img.height * scale);
+			};
+			img.src = block.content;
+		}
+		var point = function (e) {
+			var r = canvas.getBoundingClientRect();
+			return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+		};
+		var save = function () {
+			if (!dirty) {
+				return;
+			}
+			dirty = false;
+			block.content = trimmedPng(canvas);
+			renderCanvas();
+		};
+		canvas.addEventListener('pointerdown', function (e) {
+			e.preventDefault();
+			drawing = true;
+			canvas.setPointerCapture(e.pointerId);
+			var p = point(e);
+			ctx.beginPath();
+			ctx.moveTo(p.x, p.y);
+			ctx.lineTo(p.x + 0.1, p.y + 0.1);
+			ctx.stroke();
+			dirty = true;
+		});
+		canvas.addEventListener('pointermove', function (e) {
+			if (!drawing) {
+				return;
+			}
+			var p = point(e);
+			ctx.lineTo(p.x, p.y);
+			ctx.stroke();
+		});
+		['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+			canvas.addEventListener(ev, function () {
+				if (drawing) {
+					drawing = false;
+					save();
+				}
+			});
+		});
+		$panel.find('.pgfw-signature-clear').on('click', function (e) {
+			e.preventDefault();
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			block.content = '';
+			renderCanvas();
+		});
+	}
+
+	// Crop the drawing to its ink so it scales nicely into the block.
+	function trimmedPng(canvas) {
+		var ctx = canvas.getContext('2d');
+		var px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+		var minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+		for (var y = 0; y < canvas.height; y++) {
+			for (var x = 0; x < canvas.width; x++) {
+				if (px[(y * canvas.width + x) * 4 + 3] > 0) {
+					if (x < minX) { minX = x; }
+					if (x > maxX) { maxX = x; }
+					if (y < minY) { minY = y; }
+					if (y > maxY) { maxY = y; }
+				}
+			}
+		}
+		if (maxX < 0) {
+			return '';
+		}
+		var pad = 4;
+		minX = Math.max(0, minX - pad);
+		minY = Math.max(0, minY - pad);
+		maxX = Math.min(canvas.width - 1, maxX + pad);
+		maxY = Math.min(canvas.height - 1, maxY + pad);
+		var out = document.createElement('canvas');
+		out.width = maxX - minX + 1;
+		out.height = maxY - minY + 1;
+		out.getContext('2d').drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+		return out.toDataURL('image/png');
+	}
+
 	function hasConditions(block) {
 		return !!(block.conditions && Array.isArray(block.conditions.rules) && block.conditions.rules.length);
 	}
@@ -477,6 +589,34 @@
 				+ '<div><label>Font size</label><input type="number" min="1" data-field="font_size" value="' + block.font_size + '" /></div>'
 				+ '<div><label>Color</label><input type="text" class="pgfw-color-field" data-field="color" value="' + escapeHtml(block.color) + '" /></div>'
 				+ '</div>';
+		} else if (block.type === 'signature') {
+			html += field('select', 'source', 'Signature', block.source, [
+				['drawn', 'Draw a signature'],
+				['field', 'From a field (form, meta, smart tag)']
+			]);
+			if ('field' === block.source) {
+				html += '<div class="pgfw-pdf-builder-field"><label>Field</label><input type="text" list="pgfw-cond-fields" data-field="meta_key" placeholder="meta:signature or form.field.signature" value="' + escapeHtml(block.meta_key) + '" />'
+					+ '<p class="description">Holds an image URL, data URL or attachment ID.</p></div>';
+			} else {
+				html += '<div class="pgfw-pdf-builder-field"><label>Draw below</label><canvas class="pgfw-signature-pad" width="300" height="110"></canvas>'
+					+ '<button type="button" class="pgfw-btn pgfw-btn--ghost pgfw-btn--sm pgfw-signature-clear">Clear</button></div>';
+			}
+			html += '<div class="pgfw-pdf-builder-field"><label>Caption under the line</label><input type="text" data-field="label" value="' + escapeHtml(block.label) + '" /></div>';
+			html += '<div class="pgfw-pdf-builder-field"><label>Line color</label><input type="text" class="pgfw-color-field" data-field="color" value="' + escapeHtml(block.color) + '" /></div>';
+		} else if (block.type === 'field') {
+			var ft = data.field_types || { text: 'Text', textarea: 'Multi-line text', checkbox: 'Checkbox', select: 'Dropdown' };
+			html += field('select', 'field_type', 'Field type', block.field_type, Object.keys(ft).map(function (k) { return [k, ft[k]]; }));
+			html += '<div class="pgfw-pdf-builder-field"><label>Field name</label><input type="text" data-field="field_name" value="' + escapeHtml(block.field_name) + '" /></div>';
+			html += '<div class="pgfw-pdf-builder-field"><label>' + ('checkbox' === block.field_type ? 'Checkbox text' : 'Label (optional)') + '</label><input type="text" data-field="label" value="' + escapeHtml(block.label) + '" /></div>';
+			if ('select' === block.field_type) {
+				html += '<div class="pgfw-pdf-builder-field"><label>Options (comma separated)</label><input type="text" data-field="options" value="' + escapeHtml(block.options) + '" /></div>';
+			}
+			html += '<div class="pgfw-pdf-builder-field"><label>' + ('checkbox' === block.field_type ? 'Checked by default (yes / no or smart tag)' : 'Default value (smart tags allowed)') + '</label><input type="text" data-field="content" value="' + escapeHtml(block.content) + '" /></div>';
+			html += '<div class="pgfw-pdf-builder-field pgfw-pdf-builder-field--row">'
+				+ '<div><label>Font size</label><input type="number" min="1" data-field="font_size" value="' + block.font_size + '" /></div>'
+				+ '<div><label>Color</label><input type="text" class="pgfw-color-field" data-field="color" value="' + escapeHtml(block.color) + '" /></div>'
+				+ '</div>';
+			html += '<p class="description">' + (data.acroform ? 'Fillable in the PDF (current engine supports form fields).' : 'Shown as a static box. Switch the render engine to mPDF (Pro) for fillable PDF fields.') + '</p>';
 		} else if (block.type === 'image') {
 			html += field('select', 'source', 'Source', block.source, [
 				['featured_image', 'Featured Image'],
@@ -508,6 +648,9 @@
 
 		$panel.html(html);
 		bindConditions($panel, block);
+		if (block.type === 'signature') {
+			bindSignaturePad($panel, block);
+		}
 
 		$panel.find('.pgfw-color-field').wpColorPicker({
 			change: function () {
@@ -529,7 +672,7 @@
 				val = parseInt(val, 10) || 0;
 			}
 			block[name] = val;
-			if (name === 'source') {
+			if (name === 'source' || name === 'field_type') {
 				renderProperties();
 			}
 			renderCanvas();

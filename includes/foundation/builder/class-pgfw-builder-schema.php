@@ -52,7 +52,7 @@ class PGFW_Builder_Schema {
 		 * @since 1.7.0
 		 * @param string[] $types Block types.
 		 */
-		return (array) apply_filters( 'pgfw_builder_block_types', array( 'text', 'image', 'meta', 'rectangle' ) );
+		return (array) apply_filters( 'pgfw_builder_block_types', array( 'text', 'image', 'meta', 'rectangle', 'signature', 'field' ) );
 	}
 
 	/**
@@ -165,6 +165,9 @@ class PGFW_Builder_Schema {
 					'content'          => $block['data']['content'],
 					'meta_key'         => $block['data']['meta_key'],
 					'label'            => $block['data']['label'],
+					'field_type'       => $block['data']['field_type'],
+					'field_name'       => $block['data']['field_name'],
+					'options'          => $block['data']['options'],
 					'conditions'       => $block['conditions'],
 				);
 			}
@@ -300,9 +303,12 @@ class PGFW_Builder_Schema {
 			),
 			'data'  => array(
 				'source'   => isset( $data['source'] ) ? sanitize_text_field( $data['source'] ) : 'static',
-				'content'  => isset( $data['content'] ) ? wp_kses_post( $data['content'] ) : '',
+				'content'  => isset( $data['content'] ) ? ( 'signature' === $block['type'] && class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_image_source( $data['content'] ) : wp_kses_post( $data['content'] ) ) : '',
 				'meta_key' => isset( $data['meta_key'] ) ? sanitize_text_field( $data['meta_key'] ) : '', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'label'    => isset( $data['label'] ) ? sanitize_text_field( $data['label'] ) : '',
+				'label'      => isset( $data['label'] ) ? sanitize_text_field( $data['label'] ) : '',
+				'field_type' => isset( $data['field_type'] ) ? sanitize_key( $data['field_type'] ) : '',
+				'field_name' => isset( $data['field_name'] ) && class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_field_name( $data['field_name'] ) : '',
+				'options'    => isset( $data['options'] ) ? sanitize_text_field( $data['options'] ) : '',
 			),
 			'conditions' => isset( $block['conditions'] ) && class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::sanitize( $block['conditions'] ) : array(),
 		);
@@ -347,7 +353,10 @@ class PGFW_Builder_Schema {
 					'source'   => $v( 'source', 'static' ),
 					'content'  => $v( 'content', '' ),
 					'meta_key' => $v( 'meta_key', '' ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-					'label'    => $v( 'label', '' ),
+					'label'      => $v( 'label', '' ),
+					'field_type' => $v( 'field_type', '' ),
+					'field_name' => $v( 'field_name', '' ),
+					'options'    => $v( 'options', '' ),
 				),
 				'conditions' => $v( 'conditions', array() ),
 			)

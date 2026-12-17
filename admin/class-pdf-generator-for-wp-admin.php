@@ -4514,6 +4514,8 @@ endif;
 			'meta_fields' => $pgfw_meta_fields_by_type,
 			'templates'   => $this->pgfw_get_builder_predefined_templates(),
 			'operators'   => class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::operators() : array(),
+			'field_types' => class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::field_types() : array(),
+			'acroform'    => class_exists( 'PGFW_Builder_Fields' ) && PGFW_Builder_Fields::engine_supports_acroform(),
 			'page_size'   => function_exists( 'wps_pgfw_get_pdf_page_size_px' ) ? wps_pgfw_get_pdf_page_size_px() : array(
 				'width'  => 794,
 				'height' => 1123,
@@ -5378,7 +5380,7 @@ endif;
 
 		return array(
 			'id'               => isset( $block['id'] ) ? sanitize_key( $block['id'] ) : uniqid( 'pgfw_block_' ),
-			'type'             => in_array( $block['type'], array( 'text', 'image', 'meta', 'rectangle' ), true ) ? $block['type'] : 'text',
+			'type'             => in_array( $block['type'], class_exists( 'PGFW_Builder_Schema' ) ? PGFW_Builder_Schema::block_types() : array( 'text', 'image', 'meta', 'rectangle' ), true ) ? $block['type'] : 'text',
 			'x'                => isset( $block['x'] ) ? (int) $block['x'] : 0,
 			'y'                => isset( $block['y'] ) ? (int) $block['y'] : 0,
 			'width'            => isset( $block['width'] ) ? max( 1, (int) $block['width'] ) : 100,
@@ -5392,9 +5394,12 @@ endif;
 			'border_width'     => isset( $block['border_width'] ) ? max( 0, (int) $block['border_width'] ) : 0,
 			'border_color'     => $pgfw_bcolor ? $pgfw_bcolor : '#000000',
 			'source'           => isset( $block['source'] ) ? sanitize_text_field( $block['source'] ) : 'static',
-			'content'          => isset( $block['content'] ) ? wp_kses_post( $block['content'] ) : '',
+			'content'          => isset( $block['content'] ) ? ( 'signature' === $block['type'] && class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_image_source( $block['content'] ) : wp_kses_post( $block['content'] ) ) : '',
 			'meta_key'         => isset( $block['meta_key'] ) ? sanitize_text_field( $block['meta_key'] ) : '',
 			'label'            => isset( $block['label'] ) ? sanitize_text_field( $block['label'] ) : '',
+			'field_type'       => isset( $block['field_type'] ) ? sanitize_key( $block['field_type'] ) : '',
+			'field_name'       => isset( $block['field_name'] ) && class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_field_name( $block['field_name'] ) : '',
+			'options'          => isset( $block['options'] ) ? sanitize_text_field( $block['options'] ) : '',
 			'conditions'       => class_exists( 'PGFW_Builder_Conditions' ) && isset( $block['conditions'] ) ? PGFW_Builder_Conditions::sanitize( $block['conditions'] ) : array(),
 		);
 	}

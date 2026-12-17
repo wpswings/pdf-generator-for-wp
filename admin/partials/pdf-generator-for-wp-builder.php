@@ -76,6 +76,12 @@ $pgfw_builder_data = $pgfw_plugin_admin->pgfw_admin_pdf_builder_data();
 						<button type="button" class="pgfw-block-btn pgfw-pdf-builder-add" data-type="rectangle">
 							<span class="dashicons dashicons-marker"></span><?php esc_html_e( 'Rectangle', 'pdf-generator-for-wp' ); ?>
 						</button>
+						<button type="button" class="pgfw-block-btn pgfw-pdf-builder-add" data-type="signature">
+							<span class="dashicons dashicons-edit"></span><?php esc_html_e( 'Signature', 'pdf-generator-for-wp' ); ?>
+						</button>
+						<button type="button" class="pgfw-block-btn pgfw-pdf-builder-add" data-type="field">
+							<span class="dashicons dashicons-forms"></span><?php esc_html_e( 'Form Field', 'pdf-generator-for-wp' ); ?>
+						</button>
 					</div>
 
 					<div class="pgfw-pdf-builder-block-actions" id="pgfw-pdf-builder-block-actions" style="display:none;">
