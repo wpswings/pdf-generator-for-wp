@@ -409,7 +409,7 @@ function wps_pgfw_host_is_public( $host ) {
 	}
 
 	// Strip IPv6 brackets if present.
-	$host = trim( $host, "[]" );
+	$host = trim( $host, '[]' );
 
 	$ips = array();
 	if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {

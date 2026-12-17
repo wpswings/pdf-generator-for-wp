@@ -20,12 +20,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PGFW_Builder_Migration {
 
 	/**
-	 * v1 option (editor).
+	 * The v1 option (editor).
 	 */
 	const V1_OPTION = 'pgfw_pdf_builder_settings';
 
 	/**
-	 * v2 documents option.
+	 * The v2 documents option.
 	 */
 	const DOCUMENTS_OPTION = 'pgfw_pdf_builder_documents';
 

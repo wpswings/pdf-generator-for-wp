@@ -371,7 +371,7 @@ class Pdf_Generator_For_Wp_Common {
 				'http_headers' => ( 'yes' != $pgfw_meta_fields_show_unknown_image_format ),
 			)
 		);
-		//Relative Link to Absolute link.
+		// Relative Link to Absolute link.
 		$site_url = trailingslashit( get_site_url() );
 		$pdf_engine->set_base_path( $site_url );
 		$html = preg_replace(

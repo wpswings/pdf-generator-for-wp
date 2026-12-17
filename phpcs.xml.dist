@@ -37,6 +37,8 @@
 				<element value="pgfw"/>
 				<element value="wps_"/>
 				<element value="pdf_generator_for_wp"/>
+				<element value="wpg_"/>
+				<element value="mwb_wpg_"/>
 			</property>
 		</properties>
 	</rule>

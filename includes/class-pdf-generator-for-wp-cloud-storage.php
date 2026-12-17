@@ -433,7 +433,6 @@ class Pdf_Generator_For_Wp_Cloud_Storage {
 			$providers[] = 'dropbox';
 		}
 
-
 		return $providers;
 	}
 
@@ -446,7 +445,7 @@ class Pdf_Generator_For_Wp_Cloud_Storage {
 	 * disabled or nothing is configured, so it's safe to call unconditionally.
 	 *
 	 * @param PGFW_Engine_Interface|\Dompdf\Dompdf $dompdf    Rendered engine (or legacy Dompdf instance).
-	 * @param string         $file_name Destination file name, e.g. "invoice-12.pdf".
+	 * @param string                               $file_name Destination file name, e.g. "invoice-12.pdf".
 	 * @return void
 	 */
 	public function upload_dompdf_output( $dompdf, $file_name = 'document.pdf' ) {
