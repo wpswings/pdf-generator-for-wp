@@ -22,8 +22,10 @@ class PGFW_Woo_Documents {
 	/**
 	 * Registered document types.
 	 *
-	 * Each type: label (string), render (callable( WC_Order $order, string $type ): string HTML,
+	 * Each type: label (string), render (callable( WC_Order $order, string $type, array $args ): string HTML,
 	 * or null to use the invoice layout selected under Invoice page settings).
+	 * Optional: prepare (callable( WC_Order $order, array $args ): array|WP_Error) fills $args
+	 * before rendering, e.g. the refund for a credit note.
 	 *
 	 * Filter: pgfw_woo_document_types.
 	 *
@@ -69,15 +71,19 @@ class PGFW_Woo_Documents {
 	 *
 	 * @param WC_Order $order Order.
 	 * @param string   $type  Document type.
+	 * @param array    $args  Document args (refund for credit notes).
 	 * @return string
 	 */
-	public static function get_file_name( $order, $type ) {
+	public static function get_file_name( $order, $type, array $args = array() ) {
 		if ( 'invoice' === $type || 'packing_slip' === $type ) {
 			$name = self::common()->wpg_invoice_name_for_file( $type, $order->get_id() );
 		} else {
 			$name = $type . '_' . $order->get_id();
 		}
-		return sanitize_file_name( (string) apply_filters( 'pgfw_woo_document_file_name', $name, $order, $type ) );
+		if ( isset( $args['refund'] ) && $args['refund'] instanceof WC_Order_Refund ) {
+			$name .= '_' . $args['refund']->get_id();
+		}
+		return sanitize_file_name( (string) apply_filters( 'pgfw_woo_document_file_name', $name, $order, $type, $args ) );
 	}
 
 	/**
@@ -87,9 +93,10 @@ class PGFW_Woo_Documents {
 	 *
 	 * @param WC_Order|int $order Order or order ID.
 	 * @param string       $type  Document type.
+	 * @param array        $args  Document args, e.g. array( 'refund' => WC_Order_Refund ).
 	 * @return string|WP_Error Absolute file path.
 	 */
-	public static function generate( $order, $type ) {
+	public static function generate( $order, $type, array $args = array() ) {
 		$order = is_numeric( $order ) ? wc_get_order( (int) $order ) : $order;
 		if ( ! $order instanceof WC_Order ) {
 			return new WP_Error( 'pgfw_invalid_order', __( 'Invalid order.', 'pdf-generator-for-wp' ) );
@@ -97,16 +104,23 @@ class PGFW_Woo_Documents {
 		if ( ! self::exists( $type ) ) {
 			return new WP_Error( 'pgfw_invalid_document', __( 'Unknown document type.', 'pdf-generator-for-wp' ) );
 		}
+		$types = self::get_types();
+		if ( isset( $types[ $type ]['prepare'] ) && is_callable( $types[ $type ]['prepare'] ) ) {
+			$args = call_user_func( $types[ $type ]['prepare'], $order, $args );
+			if ( is_wp_error( $args ) ) {
+				return $args;
+			}
+		}
 
 		$upload = wp_upload_dir();
 		$dir    = trailingslashit( $upload['basedir'] ) . 'invoices/';
-		$path   = $dir . self::get_file_name( $order, $type ) . '.pdf';
+		$path   = $dir . self::get_file_name( $order, $type, $args ) . '.pdf';
 
 		if ( 'yes' === get_option( 'wpg_generate_invoice_from_cache' ) && file_exists( $path ) ) {
 			return $path;
 		}
 
-		$html = self::get_html( $order, $type );
+		$html = self::get_html( $order, $type, $args );
 		if ( is_wp_error( $html ) ) {
 			return $html;
 		}
@@ -141,8 +155,9 @@ class PGFW_Woo_Documents {
 		 * @param string   $path  File path.
 		 * @param WC_Order $order Order.
 		 * @param string   $type  Document type.
+		 * @param array    $args  Document args.
 		 */
-		do_action( 'pgfw_woo_document_generated', $path, $order, $type );
+		do_action( 'pgfw_woo_document_generated', $path, $order, $type, $args );
 
 		return $path;
 	}
@@ -152,18 +167,19 @@ class PGFW_Woo_Documents {
 	 *
 	 * @param WC_Order $order Order.
 	 * @param string   $type  Document type.
+	 * @param array    $args  Document args.
 	 * @return string|WP_Error
 	 */
-	public static function get_html( $order, $type ) {
+	public static function get_html( $order, $type, array $args = array() ) {
 		$types  = self::get_types();
 		$render = isset( $types[ $type ]['render'] ) ? $types[ $type ]['render'] : null;
 
 		if ( is_callable( $render ) ) {
-			$html = call_user_func( $render, $order, $type );
+			$html = call_user_func( $render, $order, $type, $args );
 		} else {
 			$html = self::get_layout_html( $order, $type );
 		}
-		$html = apply_filters( 'pgfw_woo_document_html', $html, $order, $type );
+		$html = apply_filters( 'pgfw_woo_document_html', $html, $order, $type, $args );
 		if ( ! is_string( $html ) || '' === $html ) {
 			return new WP_Error( 'pgfw_empty_document', __( 'The document template returned no content.', 'pdf-generator-for-wp' ) );
 		}
