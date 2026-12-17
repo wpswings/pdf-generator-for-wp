@@ -1,0 +1,215 @@
+<?php
+/**
+ * WooCommerce document registry and generator.
+ *
+ * Document types (invoice, packing slip, ...) are registered here and rendered
+ * through the active render engine into uploads/invoices/.
+ *
+ * @package    Pdf_Generator_For_Wp
+ * @subpackage Pdf_Generator_For_Wp/includes/foundation/woocommerce
+ * @since      1.7.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * WooCommerce documents.
+ */
+class PGFW_Woo_Documents {
+
+	/**
+	 * Registered document types.
+	 *
+	 * Each type: label (string), render (callable( WC_Order $order, string $type ): string HTML,
+	 * or null to use the invoice layout selected under Invoice page settings).
+	 *
+	 * Filter: pgfw_woo_document_types.
+	 *
+	 * @return array
+	 */
+	public static function get_types() {
+		$types = array(
+			'invoice'      => array(
+				'label'  => __( 'Invoice', 'pdf-generator-for-wp' ),
+				'render' => null,
+			),
+			'packing_slip' => array(
+				'label'  => __( 'Packing slip', 'pdf-generator-for-wp' ),
+				'render' => null,
+			),
+		);
+		return (array) apply_filters( 'pgfw_woo_document_types', $types );
+	}
+
+	/**
+	 * Whether a document type is registered.
+	 *
+	 * @param string $type Document type.
+	 * @return bool
+	 */
+	public static function exists( $type ) {
+		return array_key_exists( $type, self::get_types() );
+	}
+
+	/**
+	 * Document label.
+	 *
+	 * @param string $type Document type.
+	 * @return string
+	 */
+	public static function get_label( $type ) {
+		$types = self::get_types();
+		return isset( $types[ $type ]['label'] ) ? (string) $types[ $type ]['label'] : (string) $type;
+	}
+
+	/**
+	 * File name (without extension) for an order document.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $type  Document type.
+	 * @return string
+	 */
+	public static function get_file_name( $order, $type ) {
+		if ( 'invoice' === $type || 'packing_slip' === $type ) {
+			$name = self::common()->wpg_invoice_name_for_file( $type, $order->get_id() );
+		} else {
+			$name = $type . '_' . $order->get_id();
+		}
+		return sanitize_file_name( (string) apply_filters( 'pgfw_woo_document_file_name', $name, $order, $type ) );
+	}
+
+	/**
+	 * Generate a document for an order and save it on the server.
+	 *
+	 * Re-uses the saved file when "Generate Invoice From Cache" is on.
+	 *
+	 * @param WC_Order|int $order Order or order ID.
+	 * @param string       $type  Document type.
+	 * @return string|WP_Error Absolute file path.
+	 */
+	public static function generate( $order, $type ) {
+		$order = is_numeric( $order ) ? wc_get_order( (int) $order ) : $order;
+		if ( ! $order instanceof WC_Order ) {
+			return new WP_Error( 'pgfw_invalid_order', __( 'Invalid order.', 'pdf-generator-for-wp' ) );
+		}
+		if ( ! self::exists( $type ) ) {
+			return new WP_Error( 'pgfw_invalid_document', __( 'Unknown document type.', 'pdf-generator-for-wp' ) );
+		}
+
+		$upload = wp_upload_dir();
+		$dir    = trailingslashit( $upload['basedir'] ) . 'invoices/';
+		$path   = $dir . self::get_file_name( $order, $type ) . '.pdf';
+
+		if ( 'yes' === get_option( 'wpg_generate_invoice_from_cache' ) && file_exists( $path ) ) {
+			return $path;
+		}
+
+		$html = self::get_html( $order, $type );
+		if ( is_wp_error( $html ) ) {
+			return $html;
+		}
+
+		try {
+			$engine = pgfw_get_engine( array( 'remote' => true ) );
+			$engine->load_html( $html );
+			$engine->set_paper( (string) apply_filters( 'pgfw_woo_document_paper', 'A4', $order, $type ) );
+			$engine->render();
+			if ( function_exists( 'wps_pgfw_apply_pdf_security' ) ) {
+				wps_pgfw_apply_pdf_security( $engine );
+			}
+			$output = $engine->output();
+		} catch ( \Throwable $e ) {
+			return new WP_Error( 'pgfw_render_failed', $e->getMessage() );
+		}
+
+		if ( ! file_exists( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			return new WP_Error( 'pgfw_write_failed', __( 'Could not save the PDF file.', 'pdf-generator-for-wp' ) );
+		}
+
+		if ( 'invoice' === $type ) {
+			do_action( 'mwb_wpg_upload_invoice_in_storage', $path, trailingslashit( $upload['baseurl'] ) . 'invoices/' . basename( $path ), $order->get_id(), basename( $path, '.pdf' ) );
+		}
+
+		/**
+		 * Fires after an order document is generated.
+		 *
+		 * @param string   $path  File path.
+		 * @param WC_Order $order Order.
+		 * @param string   $type  Document type.
+		 */
+		do_action( 'pgfw_woo_document_generated', $path, $order, $type );
+
+		return $path;
+	}
+
+	/**
+	 * Document HTML.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $type  Document type.
+	 * @return string|WP_Error
+	 */
+	public static function get_html( $order, $type ) {
+		$types  = self::get_types();
+		$render = isset( $types[ $type ]['render'] ) ? $types[ $type ]['render'] : null;
+
+		if ( is_callable( $render ) ) {
+			$html = call_user_func( $render, $order, $type );
+		} else {
+			$html = self::get_layout_html( $order, $type );
+		}
+		$html = apply_filters( 'pgfw_woo_document_html', $html, $order, $type );
+		if ( ! is_string( $html ) || '' === $html ) {
+			return new WP_Error( 'pgfw_empty_document', __( 'The document template returned no content.', 'pdf-generator-for-wp' ) );
+		}
+		return $html;
+	}
+
+	/**
+	 * HTML from the invoice layout chosen under Invoice page settings.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $type  invoice or packing_slip.
+	 * @return string
+	 */
+	private static function get_layout_html( $order, $type ) {
+		$layouts  = array(
+			'one'   => 'pdf-generator-for-wp-invoice-pdflayout1.php',
+			'two'   => 'pdf-generator-for-wp-invoice-pdflayout2.php',
+			'three' => 'pdf-generator-for-wp-invoice-pdflayout3.php',
+		);
+		$template = get_option( 'wpg_invoice_template', 'one' );
+		$file     = isset( $layouts[ $template ] ) ? $layouts[ $template ] : $layouts['one'];
+		$path     = apply_filters( 'wpg_load_template_for_invoice_generation', PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/' . $file );
+		require_once $path;
+		// The layouts read order data through this shortcode; it is only registered on page load when the invoice feature was already on.
+		if ( ! shortcode_exists( 'WPG_FETCH_ORDER' ) ) {
+			add_shortcode( 'WPG_FETCH_ORDER', array( self::common(), 'wpg_fetch_order_details' ) );
+		}
+		if ( ! function_exists( 'return_ob_value' ) ) {
+			return '';
+		}
+		return return_ob_value( $order->get_id(), $type, self::common()->wpg_invoice_number( $order->get_id() ) );
+	}
+
+	/**
+	 * Shared common-class instance (invoice numbering and file names).
+	 *
+	 * @return Pdf_Generator_For_Wp_Common
+	 */
+	private static function common() {
+		static $common = null;
+		if ( null === $common ) {
+			if ( ! class_exists( 'Pdf_Generator_For_Wp_Common' ) ) {
+				require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'common/class-pdf-generator-for-wp-common.php';
+			}
+			$common = new Pdf_Generator_For_Wp_Common( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		}
+		return $common;
+	}
+}
