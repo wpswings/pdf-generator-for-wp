@@ -52,3 +52,4 @@ tests_add_filter(
 require $pgfw_tests_dir . '/includes/bootstrap.php';
 
 require_once __DIR__ . '/class-pgfw-woo-testcase.php';
+require_once __DIR__ . '/fixtures/class-pgfw-test-form-adapter.php';
