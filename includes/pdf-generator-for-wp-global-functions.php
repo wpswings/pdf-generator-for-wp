@@ -45,20 +45,20 @@ if ( ! function_exists( 'wps_generate_pdf' ) ) {
 			)
 		);
 
-		$dompdf = wps_get_dompdf_object();
-		$dompdf->loadHtml( $attr['html'] );
-		$dompdf->setPaper( wps_get_page_sizes( $attr['paper_size'] ), $attr['page_orientation'] );
-		$dompdf->render();
-		wps_pgfw_apply_pdf_security( $dompdf, $attr['post_id'] );
-		wps_pgfw_auto_save_pdf_to_cloud( $dompdf, $attr['file_name'] );
-		$output = $dompdf->output();
+		$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
+		$pdf_engine->load_html( $attr['html'] );
+		$pdf_engine->set_paper( wps_get_page_sizes( $attr['paper_size'] ), $attr['page_orientation'] );
+		$pdf_engine->render();
+		wps_pgfw_apply_pdf_security( $pdf_engine, $attr['post_id'] );
+		wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $attr['file_name'] );
+		$output = $pdf_engine->output();
 		if ( $attr['get_content'] ) {
 			return $output;
 		}
 		if ( $attr['upload_file'] ) {
 			return file_put_contents( $attr['file_path'], $output ); //phpcs:ignore WordPress
 		}
-		$dompdf->stream(
+		$pdf_engine->stream(
 			$attr['file_name'],
 			array(
 				'compress'   => $attr['compress'],
@@ -229,14 +229,19 @@ if ( ! function_exists( 'wps_generate_pdf' ) ) {
 	 * Must be called after $dompdf->render() and before $dompdf->output()/$dompdf->stream().
 	 * No-ops when no password applies.
 	 *
-	 * @param \Dompdf\Dompdf $dompdf  Rendered Dompdf instance.
-	 * @param int            $post_id Optional. Post/page/product ID this PDF was generated for.
+	 * @param PGFW_Engine_Interface|\Dompdf\Dompdf $dompdf  Rendered engine (or legacy Dompdf instance).
+	 * @param int                                  $post_id Optional. Post/page/product ID this PDF was generated for.
 	 * @return void
 	 */
 	function wps_pgfw_apply_pdf_security( $dompdf, $post_id = 0 ) {
 		$pdf_password = wps_pgfw_get_pdf_password( $post_id );
 
 		if ( '' === $pdf_password || ! is_object( $dompdf ) ) {
+			return;
+		}
+
+		if ( $dompdf instanceof PGFW_Engine_Interface ) {
+			$dompdf->set_password( $pdf_password, $pdf_password, array( 'print', 'copy', 'modify', 'add' ) );
 			return;
 		}
 

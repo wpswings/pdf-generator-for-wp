@@ -445,7 +445,7 @@ class Pdf_Generator_For_Wp_Cloud_Storage {
 	 * No-ops quickly (without touching $dompdf->output()) when cloud storage is
 	 * disabled or nothing is configured, so it's safe to call unconditionally.
 	 *
-	 * @param \Dompdf\Dompdf $dompdf    Rendered Dompdf instance.
+	 * @param PGFW_Engine_Interface|\Dompdf\Dompdf $dompdf    Rendered engine (or legacy Dompdf instance).
 	 * @param string         $file_name Destination file name, e.g. "invoice-12.pdf".
 	 * @return void
 	 */

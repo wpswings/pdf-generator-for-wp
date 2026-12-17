@@ -9,9 +9,6 @@
  * @subpackage Pdf_Generator_For_Wp/common
  */
 
-use Dompdf\Dompdf;
-use Dompdf\Options;
-use Dompdf\FontMetrics;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 /**
  * The common functionality of the plugin.
@@ -367,88 +364,36 @@ class Pdf_Generator_For_Wp_Common {
 		} else {
 			$paper_size = array_key_exists( $body_page_size, $paper_sizes ) ? $paper_sizes[ $body_page_size ] : 'a4';
 		}
-		if ( 'yes' == $pgfw_meta_fields_show_unknown_image_format ) {
-			$options = new Options();
-			$options->set( 'isRemoteEnabled', true );
-			$options->set( 'isHtml5ParserEnabled', true );
-			$dompdf = new Dompdf( $options );
-
-			$contxt = stream_context_create(
-				array(
-					'ssl' => array(
-						'verify_peer' => false,
-						'verify_peer_name' => false,
-						'allow_self_signed' => true,
-					),
-				)
-			);
-
-			$dompdf->setHttpContext( $contxt );
-		} else {
-			$options = new Options();
-			$options->set( 'isRemoteEnabled', true );
-			$dompdf = new Dompdf( $options );
-
-			$contxt = stream_context_create(
-				array(
-					'http' => array(
-						'header'     => "Content-type: application/x-www-form-urlencoded\r\n",
-						'method'     => 'GET',
-						'user_agent' => 'Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)',
-					),
-					'ssl' => array(
-						'verify_peer'       => false,
-						'verify_peer_name'  => false,
-						'allow_self_signed' => true,
-					),
-				)
-			);
-
-			$dompdf->setHttpContext( $contxt );
-		}
+		$pdf_engine = pgfw_get_engine(
+			array(
+				'remote'       => true,
+				'html5'        => ( 'yes' == $pgfw_meta_fields_show_unknown_image_format ),
+				'http_headers' => ( 'yes' != $pgfw_meta_fields_show_unknown_image_format ),
+			)
+		);
 		//Relative Link to Absolute link.
 		$site_url = trailingslashit( get_site_url() );
-		$dompdf->setBasePath( $site_url );
+		$pdf_engine->set_base_path( $site_url );
 		$html = preg_replace(
 			'/(href|src)=\"\/(?!\/)/i',
 			'$1="' . $site_url,
 			$html
 		);
-		$dompdf->loadHtml( $html, 'UTF-8' );
-		$dompdf->set_option( 'isRemoteEnabled', true );
+		$pdf_engine->load_html( $html, 'UTF-8' );
 
 		/* addedcode end */
 
-		$dompdf->setPaper( $paper_size, $page_orientation );
+		$pdf_engine->set_paper( $paper_size, $page_orientation );
 
 		@ob_end_clean(); // phpcs:ignore
-		$dompdf->render();
-		wps_pgfw_apply_pdf_security( $dompdf, $post_id );
-		wps_pgfw_auto_save_pdf_to_cloud( $dompdf, $document_name . '.pdf' );
-		if ( 'yes' === $body_add_watermark ) {
-			$options = new Options();
-			$options->set( 'isPhpEnabled', 'true' );
-			$canvas       = $dompdf->getCanvas();
-			$fontmetrices = new FontMetrics( $canvas, $options );
-			$w            = $canvas->get_width();
-			$h            = $canvas->get_height();
-			$font         = $fontmetrices->getFont( 'times' );
-			$text         = $body_watermark_text;
-			$textheight   = $fontmetrices->getFontHeight( $font, 150 );
-			$textwidth    = $fontmetrices->getTextWidth( $text, $font, 40 );
-			$x               = ( ( $w - $textwidth ) / 2 );
-			$y               = ( ( $h - $textheight ) / 2 );
-			$hex             = $body_watermark_color;
-			list($r, $g, $b) = sscanf( $hex, '#%02x%02x%02x' );
-
-		}
-
+		$pdf_engine->render();
+		wps_pgfw_apply_pdf_security( $pdf_engine, $post_id );
+		wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $document_name . '.pdf' );
 		if ( 'yes' == $pgfw_general_pdf_show_pageno ) {
-			$canvas       = $dompdf->getCanvas();
 			if ( ! empty( $pgfw_pageno_position_left ) && ! empty( $pgfw_pageno_position_top ) ) {
-				$canvas->page_text( $pgfw_pageno_position_left, $pgfw_pageno_position_top, '{PAGE_NUM}/{PAGE_COUNT}', $font, 8, array( 0, 0, 0 ) );
+				$pdf_engine->add_page_text( $pgfw_pageno_position_left, $pgfw_pageno_position_top, '{PAGE_NUM}/{PAGE_COUNT}', 'times', 8, array( 0, 0, 0 ) );
 			} else {
-				$canvas->page_text( 100, 100, '{PAGE_NUM}/{PAGE_COUNT}', $font, 8, array( 0, 0, 0 ) );
+				$pdf_engine->add_page_text( 100, 100, '{PAGE_NUM}/{PAGE_COUNT}', 'times', 8, array( 0, 0, 0 ) );
 			}
 		}
 		$upload_dir     = wp_upload_dir();
@@ -459,10 +404,10 @@ class Pdf_Generator_For_Wp_Common {
 		$current_user = wp_get_current_user();
 		$user_name    = $current_user->display_name;
 		$email        = ( '' !== $email ) ? $email : $current_user->user_email;
-		$output       = $dompdf->output();
+		$output       = $pdf_engine->output();
 		if ( 'download_locally' === $pgfw_generate_mode ) {
 			$path = $upload_basedir . $document_name . '.pdf';
-			$dompdf->stream(
+			$pdf_engine->stream(
 				$document_name . '.pdf',
 				array(
 					'Attachment' => 1,
@@ -471,7 +416,7 @@ class Pdf_Generator_For_Wp_Common {
 		} elseif ( 'open_window' === $pgfw_generate_mode ) {
 			$path = $upload_basedir . $document_name . '.pdf';
 					@ob_end_clean(); // phpcs:ignore
-			$dompdf->stream(
+			$pdf_engine->stream(
 				$document_name . '.pdf',
 				array(
 					'compress'   => 0,
@@ -480,7 +425,7 @@ class Pdf_Generator_For_Wp_Common {
 			);
 			exit();
 		} elseif ( 'upload_on_server_and_mail' === $pgfw_generate_mode ) {
-			$output = $dompdf->output();
+			$output = $pdf_engine->output();
 			$path   = $upload_basedir . $document_name . '.pdf';
 			if ( file_exists( $path ) ) {
 				@unlink( $path ); // phpcs:ignore
@@ -500,7 +445,7 @@ class Pdf_Generator_For_Wp_Common {
 			return $document_name;
 		} elseif ( 'preview' === $pgfw_generate_mode ) {
 			@ob_end_clean(); // phpcs:ignore
-			$dompdf->stream(
+			$pdf_engine->stream(
 				$document_name . '.pdf',
 				array(
 					'compress'   => 0,
@@ -673,36 +618,18 @@ class Pdf_Generator_For_Wp_Common {
 						$file_name .= apply_filters( 'wps_pgfw_product_post_ids_in_pdf_filter_hook', $file_name1, $post_ids );
 					}
 					header( 'Content-Type: application/pdf' );
-					$options = new Options();
-					$options->set( 'isRemoteEnabled', true );
-					$dompdf = new Dompdf( $options );
-					$contxt = stream_context_create(
-						array(
-							'http' => array(
-								'header'     => "Content-type: application/x-www-form-urlencoded\r\n",
-								'method'     => 'GET',
-								'user_agent' => 'Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)',
-							),
-							'ssl' => array(
-								'verify_peer'       => false,
-								'verify_peer_name'  => false,
-								'allow_self_signed' => true,
-							),
-						)
-					);
-					$dompdf->setHttpContext( $contxt );
-					$dompdf->loadHtml( $file_name );
-					$dompdf->set_option( 'isRemoteEnabled', true );
-					$dompdf->setPaper( $paper_size, $page_orientation );
+					$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
+					$pdf_engine->load_html( $file_name );
+					$pdf_engine->set_paper( $paper_size, $page_orientation );
 					/* addedcode end */
 					$document_name = 'bulk_post_to_pdf_' . strtotime( gmdate( 'y-m-d H:i:s' ) );
 					@ob_end_clean(); // phpcs:ignore.
-					$dompdf->render();
-					wps_pgfw_apply_pdf_security( $dompdf );
-					wps_pgfw_auto_save_pdf_to_cloud( $dompdf, $document_name . '.pdf' );
+					$pdf_engine->render();
+					wps_pgfw_apply_pdf_security( $pdf_engine );
+					wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $document_name . '.pdf' );
 					if ( 'download_locally' === $pgfw_generate_mode ) {
 						@ob_end_clean(); // phpcs:ignore.
-						$dompdf->stream(
+						$pdf_engine->stream(
 							$document_name . '.pdf',
 							array(
 								'compress'   => 0,
@@ -712,7 +639,7 @@ class Pdf_Generator_For_Wp_Common {
 					} elseif ( 'open_window' === $pgfw_generate_mode ) {
 
 								@ob_end_clean(); // phpcs:ignore
-						$dompdf->stream(
+						$pdf_engine->stream(
 							$document_name . '.pdf',
 							array(
 								'compress'   => 0,
@@ -910,7 +837,7 @@ class Pdf_Generator_For_Wp_Common {
 			require_once $template_path;
 			$html   = return_ob_value( $order_id, $type, $invoice_id );
 
-			$dompdf = new Dompdf( array( 'enable_remote' => true ) );
+			$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
 
 			// Webp Image Start Fixes ///////////////////////////////////////////////////////////
 			// Load HTML content into DOMDocument.
@@ -963,18 +890,18 @@ class Pdf_Generator_For_Wp_Common {
 			$html = $updated_html;
 			// Webp Image End Fixes.
 
-			$dompdf->loadHtml( $html );
-			$dompdf->setPaper( 'A4' );
+			$pdf_engine->load_html( $html );
+			$pdf_engine->set_paper( 'A4' );
 			@ob_end_clean(); // phpcs:ignore
-			$dompdf->render();
-			wps_pgfw_apply_pdf_security( $dompdf );
-			wps_pgfw_auto_save_pdf_to_cloud( $dompdf, $invoice_name . '.pdf' );
+			$pdf_engine->render();
+			wps_pgfw_apply_pdf_security( $pdf_engine );
+			wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $invoice_name . '.pdf' );
 			if ( ! file_exists( $upload_basedir ) ) {
 				wp_mkdir_p( $upload_basedir );
 			}
 
 			if ( 'download_locally' === $action ) {
-				$output = $dompdf->output();
+				$output = $pdf_engine->output();
 				if ( file_exists( $path ) ) {
 					@unlink( $path ); // phpcs:ignore
 				}
@@ -984,14 +911,14 @@ class Pdf_Generator_For_Wp_Common {
 				if ( 'invoice' === $type ) {
 					do_action( 'mwb_wpg_upload_invoice_in_storage', $path, $file_url, $order_id, $invoice_name );
 				}
-				$dompdf->stream( $invoice_name . '.pdf', array( 'Attachment' => 1 ) );
+				$pdf_engine->stream( $invoice_name . '.pdf', array( 'Attachment' => 1 ) );
 			}
 			if ( 'open_window' === $action ) {
-				$output = $dompdf->output();
-				$dompdf->stream( $invoice_name . '.pdf', array( 'Attachment' => 0 ) );
+				$output = $pdf_engine->output();
+				$pdf_engine->stream( $invoice_name . '.pdf', array( 'Attachment' => 0 ) );
 			}
 			if ( 'download_on_server' === $action ) {
-				$output = $dompdf->output();
+				$output = $pdf_engine->output();
 				if ( file_exists( $path ) ) {
 					@unlink( $path ); // phpcs:ignore
 				}
@@ -1222,7 +1149,7 @@ class Pdf_Generator_For_Wp_Common {
 		$html  .= apply_filters( 'wps_pgfw_add_cover_page_template_to_single_pdf', $html );
 		$html .= return_ob_html( $prod_id, $template = '' );
 
-		$dompdf = new Dompdf( array( 'enable_remote' => true ) );
+		$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
 
 		// Webp Image Start Fixes. ///////////////////////////////////////////////////////////
 		// Load HTML content into DOMDocument.
@@ -1275,19 +1202,19 @@ class Pdf_Generator_For_Wp_Common {
 		$html = $updated_html;
 		// Webp Image End Fixes.
 
-		$dompdf->loadHtml( $html );
-		$dompdf->setPaper( 'A4' );
+		$pdf_engine->load_html( $html );
+		$pdf_engine->set_paper( 'A4' );
 		@ob_end_clean(); // phpcs:ignore
-		$dompdf->render();
-		wps_pgfw_apply_pdf_security( $dompdf, $prod_id );
-		wps_pgfw_auto_save_pdf_to_cloud( $dompdf, get_the_title( $prod_id ) . '.pdf' );
+		$pdf_engine->render();
+		wps_pgfw_apply_pdf_security( $pdf_engine, $prod_id );
+		wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, get_the_title( $prod_id ) . '.pdf' );
 
 		if ( ! file_exists( $upload_basedir ) ) {
 			wp_mkdir_p( $upload_basedir );
 		}
 
 		if ( 'download_on_server' === $action ) {
-			$output = $dompdf->output();
+			$output = $pdf_engine->output();
 			if ( file_exists( $path ) ) {
 				@unlink( $path ); // phpcs:ignore
 			}
