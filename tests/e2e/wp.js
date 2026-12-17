@@ -2,9 +2,9 @@
 const { execFileSync } = require( 'child_process' );
 const path = require( 'path' );
 
-function wp( ...args ) {
+function run( script, args ) {
 	const php = ( process.env.PGFW_E2E_PHP || 'php' ).split( ' ' );
-	const out = execFileSync( php[ 0 ], [ ...php.slice( 1 ), path.join( __dirname, 'wp-helper.php' ), ...args.map( String ) ], {
+	const out = execFileSync( php[ 0 ], [ ...php.slice( 1 ), path.join( __dirname, script ), ...args.map( String ) ], {
 		encoding: 'utf8',
 		env: process.env,
 	} );
@@ -12,4 +12,13 @@ function wp( ...args ) {
 	return JSON.parse( line );
 }
 
-module.exports = { wp };
+function wp( ...args ) {
+	return run( 'wp-helper.php', args );
+}
+
+// Runs tests/e2e/forms-helper.php (form plugin fixtures).
+function wpForms( ...args ) {
+	return run( 'forms-helper.php', args );
+}
+
+module.exports = { wp, wpForms };
