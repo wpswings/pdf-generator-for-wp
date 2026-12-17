@@ -618,6 +618,19 @@ class Pdf_Generator_For_Wp_Admin {
 			'options'     => $this->pgfw_get_password_term_options(),
 			'style'       => ( 'yes' !== $pgfw_pdf_password_protection_enable ) ? 'display:none;' : '',
 		);
+		if ( class_exists( 'PGFW_Engines' ) ) {
+			$pgfw_settings_general_html_arr[] = array(
+				'title'        => __( 'PDF Render Engine', 'pdf-generator-for-wp' ),
+				'type'         => 'select',
+				'description'  => __( 'Library used to build PDFs. Dompdf is the default. mPDF (Pro) handles RTL languages and complex CSS better.', 'pdf-generator-for-wp' ),
+				'id'           => 'pgfw_render_engine',
+				'value'        => PGFW_Engines::get_active_name(),
+				'class'        => 'pgfw_render_engine',
+				'name'         => 'pgfw_render_engine',
+				'parent-class' => 'wps_pgfw_setting_separate_border',
+				'options'      => PGFW_Engines::get_options(),
+			);
+		}
 		$pgfw_settings_general_html_arr   = apply_filters( 'pgfw_settings_general_html_arr_filter_hook', $pgfw_settings_general_html_arr );
 		$pgfw_settings_general_html_arr[] = array(
 			'type'        => 'button',
