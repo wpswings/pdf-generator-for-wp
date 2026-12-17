@@ -1,0 +1,17 @@
+# PHPUnit tests
+
+Uses the WordPress core test suite (`wp-phpunit/wp-phpunit`). The test DB is **emptied on every run**.
+
+```bash
+cd tests
+composer install
+mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS pgfw_tests"
+# WP_CORE_DIR defaults to the WordPress install this plugin lives in.
+WP_TESTS_DB_NAME=pgfw_tests vendor/bin/phpunit -c ../phpunit.xml.dist
+```
+
+Env overrides: `WP_CORE_DIR`, `WP_TESTS_DB_NAME`, `WP_TESTS_DB_USER`, `WP_TESTS_DB_PASSWORD`, `WP_TESTS_DB_HOST`, `WP_TESTS_DIR`.
+
+Suites
+- `tests/unit/test-smart-tags.php`: Smart Tag parser (tokenizer, resolvers, modifiers, escaping, filters).
+- `tests/unit/test-engine-switch.php`: render engine registry, setting/option/filter switch, fallbacks, Dompdf output.
