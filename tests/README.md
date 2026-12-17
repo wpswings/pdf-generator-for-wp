@@ -10,7 +10,7 @@ mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS pgfw_tests"
 WP_TESTS_DB_NAME=pgfw_tests vendor/bin/phpunit -c ../phpunit.xml.dist
 ```
 
-Form adapter tests load real form plugins when given (others are skipped):
+Form adapter and custom field smart tag tests load real plugins when given (others are skipped). Supported: Contact Form 7, WPForms Lite, Fluent Forms, Forminator, ACF and Meta Box:
 
 ```bash
 PGFW_TESTS_FORM_PLUGINS=/path/contact-form-7/wp-contact-form-7.php:/path/wpforms-lite/wpforms.php vendor/bin/phpunit -c ../phpunit.xml.dist
@@ -21,3 +21,4 @@ Env overrides: `PGFW_TESTS_FORM_PLUGINS`, `PGFW_TESTS_WC_FILE`, `WP_CORE_DIR`, `
 Suites
 - `tests/unit/test-smart-tags.php`: Smart Tag parser (tokenizer, resolvers, modifiers, escaping, filters).
 - `tests/unit/test-engine-switch.php`: render engine registry, setting/option/filter switch, fallbacks, Dompdf output.
+- `tests/unit/test-field-smart-tags.php`: ACF, Meta Box and JetEngine smart tags (`{{acf.*}}`, `{{metabox.*}}`, `{{jetengine.*}}`).

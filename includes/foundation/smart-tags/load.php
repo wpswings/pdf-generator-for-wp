@@ -17,6 +17,7 @@ require_once __DIR__ . '/resolvers/class-pgfw-smart-tag-resolver-post.php';
 require_once __DIR__ . '/resolvers/class-pgfw-smart-tag-resolver-user.php';
 require_once __DIR__ . '/resolvers/class-pgfw-smart-tag-resolver-site.php';
 require_once __DIR__ . '/resolvers/class-pgfw-smart-tag-resolver-date.php';
+require_once __DIR__ . '/fields/load.php';
 
 if ( ! function_exists( 'pgfw_parse_smart_tags' ) ) {
 	/**
