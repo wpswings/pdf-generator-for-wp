@@ -10,7 +10,13 @@ mysql -u root -proot -e "CREATE DATABASE IF NOT EXISTS pgfw_tests"
 WP_TESTS_DB_NAME=pgfw_tests vendor/bin/phpunit -c ../phpunit.xml.dist
 ```
 
-Env overrides: `WP_CORE_DIR`, `WP_TESTS_DB_NAME`, `WP_TESTS_DB_USER`, `WP_TESTS_DB_PASSWORD`, `WP_TESTS_DB_HOST`, `WP_TESTS_DIR`.
+Form adapter tests load real form plugins when given (others are skipped):
+
+```bash
+PGFW_TESTS_FORM_PLUGINS=/path/contact-form-7/wp-contact-form-7.php:/path/wpforms-lite/wpforms.php vendor/bin/phpunit -c ../phpunit.xml.dist
+```
+
+Env overrides: `PGFW_TESTS_FORM_PLUGINS`, `PGFW_TESTS_WC_FILE`, `WP_CORE_DIR`, `WP_TESTS_DB_NAME`, `WP_TESTS_DB_USER`, `WP_TESTS_DB_PASSWORD`, `WP_TESTS_DB_HOST`, `WP_TESTS_DIR`.
 
 Suites
 - `tests/unit/test-smart-tags.php`: Smart Tag parser (tokenizer, resolvers, modifiers, escaping, filters).
