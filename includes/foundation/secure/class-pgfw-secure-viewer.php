@@ -98,7 +98,7 @@ class PGFW_Secure_Viewer {
 			if ( '' === $path ) {
 				return new WP_Error( 'pgfw_link_missing', __( 'The PDF no longer exists.', 'pdf-generator-for-wp' ), array( 'status' => 404 ) );
 			}
-			self::send_headers( basename( $path ), $inline, (int) filesize( $path ), 'raw' === $payload['mode'] );
+			self::send_headers( class_exists( 'PGFW_Pdf_Service' ) ? PGFW_Pdf_Service::download_name( $path ) : basename( $path ), $inline, (int) filesize( $path ), 'raw' === $payload['mode'] );
 			readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 			return true;
 		}
@@ -188,7 +188,7 @@ class PGFW_Secure_Viewer {
 			$title = get_the_title( $payload['id'] );
 		} elseif ( class_exists( 'PGFW_Generated_Files' ) ) {
 			$row   = PGFW_Generated_Files::get( $payload['id'] );
-			$title = $row ? basename( (string) $row['path'] ) : '';
+			$title = $row ? ( class_exists( 'PGFW_Pdf_Service' ) ? PGFW_Pdf_Service::download_name( $row['path'] ) : basename( (string) $row['path'] ) ) : '';
 		}
 		// The viewer reads the PDF through its own short link, bound to this visitor and network.
 		$raw = PGFW_Signed_Links::url(

@@ -124,6 +124,57 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 				<td><input type="number" min="10" max="300" id="pgfw-ai-timeout" name="pgfw_ai[timeout]" value="<?php echo esc_attr( $pgfw_ai['timeout'] ); ?>"> <?php esc_html_e( 'seconds', 'pdf-generator-for-wp' ); ?></td>
 			</tr>
 		</table>
+		<?php
+		$pgfw_ai_sum   = PGFW_AI_Summary::settings();
+		$pgfw_ai_types = get_post_types( array( 'public' => true ), 'objects' );
+		unset( $pgfw_ai_types['attachment'] );
+		?>
+		<h3><?php esc_html_e( 'AI Summary PDF', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Adds a button that gives visitors a one-page PDF: a short TL;DR, the key points and one takeaway. Each summary is made once and reused until the post changes.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-summary-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Summary button', 'pdf-generator-for-wp' ); ?></th>
+				<td><label><input type="checkbox" name="pgfw_ai_summary[enabled]" value="1" <?php checked( $pgfw_ai_sum['enabled'] ); ?>> <?php esc_html_e( 'Show the AI summary button', 'pdf-generator-for-wp' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Show on', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<?php foreach ( $pgfw_ai_types as $pgfw_ai_type ) : ?>
+						<label style="margin-right:12px;"><input type="checkbox" name="pgfw_ai_summary[post_types][]" value="<?php echo esc_attr( $pgfw_ai_type->name ); ?>" <?php checked( in_array( $pgfw_ai_type->name, $pgfw_ai_sum['post_types'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_type->labels->name ); ?></label>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-sum-position"><?php esc_html_e( 'Position', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<select id="pgfw-ai-sum-position" name="pgfw_ai_summary[position]">
+						<option value="after_content" <?php selected( $pgfw_ai_sum['position'], 'after_content' ); ?>><?php esc_html_e( 'After the content', 'pdf-generator-for-wp' ); ?></option>
+						<option value="before_content" <?php selected( $pgfw_ai_sum['position'], 'before_content' ); ?>><?php esc_html_e( 'Before the content', 'pdf-generator-for-wp' ); ?></option>
+						<option value="shortcode" <?php selected( $pgfw_ai_sum['position'], 'shortcode' ); ?>><?php esc_html_e( 'Only where the shortcode is placed', 'pdf-generator-for-wp' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Shortcode: [pgfw_ai_summary] or [pgfw_ai_summary id="123" label="Quick read"].', 'pdf-generator-for-wp' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-sum-label"><?php esc_html_e( 'Button text', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="pgfw-ai-sum-label" name="pgfw_ai_summary[label]" value="<?php echo esc_attr( $pgfw_ai_sum['label'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Who can use it', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label style="margin-right:12px;"><input type="radio" name="pgfw_ai_summary[audience]" value="everyone" <?php checked( $pgfw_ai_sum['audience'], 'everyone' ); ?>> <?php esc_html_e( 'Everyone', 'pdf-generator-for-wp' ); ?></label>
+					<label><input type="radio" name="pgfw_ai_summary[audience]" value="logged_in" <?php checked( $pgfw_ai_sum['audience'], 'logged_in' ); ?>> <?php esc_html_e( 'Logged-in users only', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-sum-limit"><?php esc_html_e( 'Visitor limit', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="0" id="pgfw-ai-sum-limit" name="pgfw_ai_summary[visitor_limit]" value="<?php echo esc_attr( $pgfw_ai_sum['visitor_limit'] ); ?>" style="width:80px;"> <?php esc_html_e( 'new summaries per visitor per hour (0 = no limit). Summaries that already exist do not count.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-sum-chars"><?php esc_html_e( 'Longest article', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="1000" step="1000" id="pgfw-ai-sum-chars" name="pgfw_ai_summary[max_chars]" value="<?php echo esc_attr( $pgfw_ai_sum['max_chars'] ); ?>"> <?php esc_html_e( 'characters sent to the AI; longer articles are cut at this length.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+		</table>
 		<h3><?php esc_html_e( 'Privacy and cache', 'pdf-generator-for-wp' ); ?></h3>
 		<table class="form-table" role="presentation">
 			<tr>

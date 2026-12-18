@@ -48,7 +48,8 @@ class PGFW_Pdf_Service {
 	 * Generate a PDF from HTML and store it.
 	 *
 	 * @param string $html HTML (a full document or a fragment).
-	 * @param array  $args paper (a4, letter, ...), orientation, title, owner_id, expires, filename, remote (load remote images).
+	 * @param array  $args paper (a4, letter, ...), orientation, title, owner_id, expires, filename, remote (load remote images),
+	 *                     object_type and object_id (what the file belongs to; default html / 0).
 	 * @return int|WP_Error Generated-file row ID.
 	 */
 	public static function generate_html( $html, array $args = array() ) {
@@ -84,7 +85,8 @@ class PGFW_Pdf_Service {
 			return new WP_Error( 'pgfw_render_failed', $e->getMessage(), array( 'status' => 500 ) );
 		}
 		$args['filename'] = ! empty( $args['filename'] ) ? $args['filename'] : ( ! empty( $args['title'] ) ? sanitize_title( $args['title'] ) : 'document' );
-		return self::store( $bytes, 'html', 0, $args );
+		$type = isset( $args['object_type'] ) ? sanitize_key( (string) $args['object_type'] ) : '';
+		return self::store( $bytes, '' !== $type ? $type : 'html', isset( $args['object_id'] ) ? absint( $args['object_id'] ) : 0, $args );
 	}
 
 	/**

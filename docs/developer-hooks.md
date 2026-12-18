@@ -195,6 +195,8 @@ The monthly token limit applies to every call: when it is reached, calls return 
 
 **Cache:** identical requests (same provider, model and text) are answered from the cache for *Cache answers* days. Pass `'cache' => false` in a request to skip it, and call `PGFW_AI_Client::clear_cache()` to empty it.
 
+**AI Summary PDF:** the button posts to `POST /wp-json/pgfw/v2/ai/summary` with `{"post_id": 42}`. The answer is `{"status":"ready","url":…}` or `{"status":"pending","retry_after":3}` (poll again). Use `[pgfw_ai_summary id="42" label="Quick read"]` to place the button. Hooks: `pgfw_ai_summary_allowed`, `pgfw_ai_summary_content`, `pgfw_ai_summary_data`, `pgfw_ai_summary_html`, and the action `pgfw_ai_summary_generated( $file_id, $post, $summary )`. To change the template, copy `includes/foundation/ai/templates/summary.php` to `{theme}/pdf-generator-for-wp/ai/summary.php`.
+
 **Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---

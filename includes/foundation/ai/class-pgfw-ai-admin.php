@@ -111,6 +111,8 @@ class PGFW_AI_Admin {
 		check_admin_referer( self::ACTION );
 		$raw      = isset( $_POST['pgfw_ai'] ) && is_array( $_POST['pgfw_ai'] ) ? wp_unslash( $_POST['pgfw_ai'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Client::sanitize().
 		$settings = PGFW_AI_Client::save( $raw );
+		$summary  = isset( $_POST['pgfw_ai_summary'] ) && is_array( $_POST['pgfw_ai_summary'] ) ? wp_unslash( $_POST['pgfw_ai_summary'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Summary::sanitize().
+		PGFW_AI_Summary::save( $summary );
 		$notice   = array( true, __( 'AI settings saved.', 'pdf-generator-for-wp' ) );
 
 		$key = isset( $raw['api_key'] ) ? trim( sanitize_text_field( (string) $raw['api_key'] ) ) : '';
