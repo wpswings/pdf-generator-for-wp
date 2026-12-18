@@ -1,0 +1,156 @@
+<?php
+/**
+ * AI tab view.
+ *
+ * @package    Pdf_Generator_For_Wp
+ * @subpackage Pdf_Generator_For_Wp/includes/foundation/ai/views
+ * @since      1.7.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$pgfw_ai        = PGFW_AI_Client::settings();
+$pgfw_ai_models = PGFW_AI_Client::models();
+$pgfw_ai_usage  = PGFW_AI_Client::usage();
+$pgfw_ai_left   = PGFW_AI_Client::remaining();
+$pgfw_ai_shared = (bool) PGFW_AI_Client::shared_layer();
+$pgfw_ai_notice = get_transient( 'pgfw_ai_notice_' . get_current_user_id() );
+delete_transient( 'pgfw_ai_notice_' . get_current_user_id() );
+$pgfw_ai_states = array();
+foreach ( array_keys( PGFW_AI_Client::providers() ) as $pgfw_ai_p ) {
+	$pgfw_ai_states[ $pgfw_ai_p ] = PGFW_AI_Key_Store::status( $pgfw_ai_p );
+}
+$pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
+?>
+<div class="pgfw-ai-settings">
+	<?php if ( is_array( $pgfw_ai_notice ) ) : ?>
+		<div class="notice <?php echo $pgfw_ai_notice[0] ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html( $pgfw_ai_notice[1] ); ?></p></div>
+	<?php endif; ?>
+	<h2><?php esc_html_e( 'AI', 'pdf-generator-for-wp' ); ?></h2>
+	<p class="description"><?php esc_html_e( 'Connect your own AI provider account (bring your own key). AI features such as summaries, translation and template generation use it. Your key is stored encrypted and only sent to the provider you choose.', 'pdf-generator-for-wp' ); ?></p>
+	<?php if ( $pgfw_ai_shared ) : ?>
+		<div class="notice notice-info inline"><p><?php esc_html_e( 'A shared WP Swings AI layer is active and handles AI requests. The key below is not used.', 'pdf-generator-for-wp' ); ?></p></div>
+	<?php endif; ?>
+
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="pgfw-ai-form">
+		<input type="hidden" name="action" value="<?php echo esc_attr( PGFW_AI_Admin::ACTION ); ?>">
+		<?php wp_nonce_field( PGFW_AI_Admin::ACTION ); ?>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'AI features', 'pdf-generator-for-wp' ); ?></th>
+				<td><label><input type="checkbox" name="pgfw_ai[enabled]" value="1" <?php checked( $pgfw_ai['enabled'] ); ?>> <?php esc_html_e( 'Turn on AI features', 'pdf-generator-for-wp' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-provider"><?php esc_html_e( 'Provider', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<select id="pgfw-ai-provider" name="pgfw_ai[provider]">
+						<?php foreach ( PGFW_AI_Client::providers() as $pgfw_ai_id => $pgfw_ai_label ) : ?>
+							<option value="<?php echo esc_attr( $pgfw_ai_id ); ?>" <?php selected( $pgfw_ai['provider'], $pgfw_ai_id ); ?>><?php echo esc_html( $pgfw_ai_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</td>
+			</tr>
+			<tr class="pgfw-ai-base-url">
+				<th scope="row"><label for="pgfw-ai-base-url"><?php esc_html_e( 'API base URL', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="url" class="regular-text" id="pgfw-ai-base-url" name="pgfw_ai[base_url]" value="<?php echo esc_attr( $pgfw_ai['base_url'] ); ?>" placeholder="https://openrouter.ai/api/v1">
+					<p class="description"><?php esc_html_e( 'For OpenAI-compatible services; /chat/completions is added.', 'pdf-generator-for-wp' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-key"><?php esc_html_e( 'API key', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<input type="password" class="regular-text" id="pgfw-ai-key" name="pgfw_ai[api_key]" value="" autocomplete="new-password">
+					<?php foreach ( $pgfw_ai_states as $pgfw_ai_p => $pgfw_ai_state ) : ?>
+						<p class="description pgfw-ai-key-state" data-provider="<?php echo esc_attr( $pgfw_ai_p ); ?>">
+							<?php
+							if ( 'constant' === $pgfw_ai_state['state'] ) {
+								/* translators: %s: masked key */
+								echo esc_html( sprintf( __( 'Set by PGFW_AI_API_KEY in wp-config.php (%s).', 'pdf-generator-for-wp' ), $pgfw_ai_state['hint'] ) );
+							} elseif ( 'saved' === $pgfw_ai_state['state'] ) {
+								/* translators: %s: masked key */
+								echo esc_html( sprintf( __( 'Saved, encrypted (%s). Leave empty to keep it.', 'pdf-generator-for-wp' ), $pgfw_ai_state['hint'] ) );
+							} elseif ( 'unreadable' === $pgfw_ai_state['state'] ) {
+								esc_html_e( 'The saved key can no longer be read (the site security keys changed). Enter it again.', 'pdf-generator-for-wp' );
+							} else {
+								esc_html_e( 'No key saved for this provider.', 'pdf-generator-for-wp' );
+							}
+							?>
+							<?php if ( 'saved' === $pgfw_ai_state['state'] || 'unreadable' === $pgfw_ai_state['state'] ) : ?>
+								<label style="margin-left:8px;"><input type="checkbox" name="pgfw_ai[clear_key]" value="1" class="pgfw-ai-clear"> <?php esc_html_e( 'Remove key', 'pdf-generator-for-wp' ); ?></label>
+							<?php endif; ?>
+						</p>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-model"><?php esc_html_e( 'Model', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<select id="pgfw-ai-model" name="pgfw_ai[model]">
+						<?php foreach ( $pgfw_ai_models as $pgfw_ai_p => $pgfw_ai_list ) : ?>
+							<?php foreach ( $pgfw_ai_list as $pgfw_ai_id => $pgfw_ai_label ) : ?>
+								<option value="<?php echo esc_attr( $pgfw_ai_id ); ?>" data-provider="<?php echo esc_attr( $pgfw_ai_p ); ?>" <?php selected( $pgfw_ai['provider'] === $pgfw_ai_p && $pgfw_ai['model'] === $pgfw_ai_id ); ?>><?php echo esc_html( $pgfw_ai_label ); ?></option>
+							<?php endforeach; ?>
+						<?php endforeach; ?>
+						<option value="__custom" <?php selected( $pgfw_ai['model'], '__custom' ); ?>><?php esc_html_e( 'Custom model ID…', 'pdf-generator-for-wp' ); ?></option>
+					</select>
+					<input type="text" class="regular-text pgfw-ai-custom-model" name="pgfw_ai[custom_model]" value="<?php echo esc_attr( $pgfw_ai['custom_model'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. meta-llama/llama-3.3-70b-instruct', 'pdf-generator-for-wp' ); ?>">
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-cap"><?php esc_html_e( 'Monthly token limit', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<input type="number" min="0" step="1000" id="pgfw-ai-cap" name="pgfw_ai[monthly_cap]" value="<?php echo esc_attr( $pgfw_ai['monthly_cap'] ); ?>"> <?php esc_html_e( 'tokens (0 = no limit)', 'pdf-generator-for-wp' ); ?>
+					<p class="description pgfw-ai-usage">
+						<?php
+						/* translators: 1: month, 2: tokens used, 3: requests */
+						echo esc_html( sprintf( __( '%1$s: %2$s tokens used in %3$d requests.', 'pdf-generator-for-wp' ), $pgfw_ai_usage['month'], number_format_i18n( $pgfw_ai_used ), $pgfw_ai_usage['requests'] ) );
+						if ( null !== $pgfw_ai_left ) {
+							/* translators: %s: tokens */
+							echo ' ' . esc_html( sprintf( __( '%s left.', 'pdf-generator-for-wp' ), number_format_i18n( $pgfw_ai_left ) ) );
+						}
+						?>
+						<?php esc_html_e( 'AI requests stop when the limit is reached and start again next month.', 'pdf-generator-for-wp' ); ?>
+					</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-max"><?php esc_html_e( 'Max output tokens', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="256" max="64000" id="pgfw-ai-max" name="pgfw_ai[max_tokens]" value="<?php echo esc_attr( $pgfw_ai['max_tokens'] ); ?>">
+					<p class="description"><?php esc_html_e( 'Longest answer per request. Reasoning models count their thinking here too.', 'pdf-generator-for-wp' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-timeout"><?php esc_html_e( 'Timeout', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="10" max="300" id="pgfw-ai-timeout" name="pgfw_ai[timeout]" value="<?php echo esc_attr( $pgfw_ai['timeout'] ); ?>"> <?php esc_html_e( 'seconds', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+		</table>
+		<p class="submit">
+			<button type="submit" class="button button-primary" name="do" value="save"><?php esc_html_e( 'Save settings', 'pdf-generator-for-wp' ); ?></button>
+			<button type="submit" class="button" name="do" value="test"><?php esc_html_e( 'Save and test connection', 'pdf-generator-for-wp' ); ?></button>
+		</p>
+	</form>
+</div>
+<script>
+( function () {
+	var provider = document.getElementById( 'pgfw-ai-provider' ), model = document.getElementById( 'pgfw-ai-model' );
+	if ( ! provider || ! model ) { return; }
+	function sync( changed ) {
+		var p = provider.value, first = null;
+		Array.prototype.forEach.call( model.options, function ( o ) {
+			var show = ! o.dataset.provider || o.dataset.provider === p;
+			o.hidden = ! show; o.disabled = ! show;
+			if ( show && ! first && o.dataset.provider ) { first = o; }
+		} );
+		if ( changed || model.selectedOptions[0].disabled ) { model.value = first ? first.value : '__custom'; }
+		document.querySelector( '.pgfw-ai-custom-model' ).style.display = '__custom' === model.value ? '' : 'none';
+		document.querySelector( '.pgfw-ai-base-url' ).style.display = 'compatible' === p ? '' : 'none';
+		document.querySelectorAll( '.pgfw-ai-key-state' ).forEach( function ( el ) {
+			var on = el.dataset.provider === p; el.style.display = on ? '' : 'none';
+			el.querySelectorAll( 'input' ).forEach( function ( i ) { i.disabled = ! on; } );
+		} );
+	}
+	provider.addEventListener( 'change', function () { sync( true ); } );
+	model.addEventListener( 'change', function () { sync( false ); } );
+	sync( false );
+} )();
+</script>

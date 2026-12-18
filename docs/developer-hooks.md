@@ -5,6 +5,7 @@ This guide covers the REST API, WP-CLI, outgoing webhooks and the PHP hooks of P
 - [REST API v2](#rest-api-v2)
 - [WP-CLI](#wp-cli)
 - [Webhooks](#webhooks)
+- [AI client](#ai-client)
 - [Core hooks](#core-hooks)
 - [Hook reference by feature](#hook-reference-by-feature)
 
@@ -154,6 +155,36 @@ const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(req.get('X-
 Filters: `pgfw_webhook_payload( $payload, $event, $hook )`, `pgfw_webhook_request_args( $args, $hook )`.
 
 Webhook requests use `wp_safe_remote_post()`, so local and private addresses are refused unless you allow them with `http_request_host_is_external`.
+
+---
+
+## AI client
+
+WP Admin → WP Swings → PDF Generator → **AI**: provider (OpenAI, Anthropic Claude, Google Gemini or any OpenAI-compatible API), API key, model, monthly token limit.
+
+The key is stored encrypted (sodium, derived from `AUTH_KEY`). Define `PGFW_AI_API_KEY` in `wp-config.php` to keep it out of the database entirely.
+
+```php
+if ( PGFW_AI_Client::is_ready() ) {
+	$result = PGFW_AI_Client::complete( array(
+		'system'  => 'You write short product blurbs.',
+		'prompt'  => 'Blue cotton t-shirt',
+		'feature' => 'my_feature',
+	) ); // [ text, model, provider, input_tokens, output_tokens, stop ] or WP_Error
+	$data = PGFW_AI_Client::complete_json( array( 'prompt' => 'Give {"title":…}' ) ); // decoded array or WP_Error
+}
+```
+
+The monthly token limit applies to every call: when it is reached, calls return the `pgfw_ai_cap_reached` error.
+
+| Hook | Type | Use |
+|---|---|---|
+| `pgfw_ai_shared_layer( $callable )` | filter | Return a callable to handle every request (a shared WP Swings AI layer). |
+| `pgfw_ai_request( $request )` | filter | Change a request before it is sent. |
+| `pgfw_ai_http_args( $args, $provider, $request )` | filter | Change the HTTP request (proxy, timeout, headers). |
+| `pgfw_ai_models( $models )` | filter | Models offered per provider. |
+| `pgfw_ai_request_completed( $result, $request )` | action | After a successful call. |
+| `pgfw_ai_request_failed( $error, $request )` | action | After a failed call. |
 
 ---
 
