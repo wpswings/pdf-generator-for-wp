@@ -1027,5 +1027,40 @@
 		$('#pgfw-pdf-builder-close-templates, .pgfw-pdf-builder-modal__backdrop').on('click', function () {
 			$('#pgfw-pdf-builder-template-modal').hide();
 		});
+
+		// Small API for add-ons (e.g. AI layout generation): read the context, replace the current post type's layout.
+		window.pgfwBuilder = {
+			postType: function () {
+				return currentPostType;
+			},
+			pageSize: function () {
+				return pageSize;
+			},
+			metaFields: function () {
+				return (data.meta_fields && data.meta_fields[currentPostType]) || [];
+			},
+			applyLayout: function (layout) {
+				layout = layout || {};
+				var pages = (Array.isArray(layout.pages) && layout.pages.length ? layout.pages : [{ blocks: [] }]).map(function (page) {
+					return {
+						blocks: (Array.isArray(page.blocks) ? page.blocks : []).map(function (b) {
+							return $.extend({}, b, { id: 'pgfw_block_' + Date.now() + '_' + (blockCounter++) });
+						})
+					};
+				});
+				layoutsByType[currentPostType] = {
+					pages: pages,
+					background_color: layout.background_color || '',
+					watermark: $.extend({ enable: false, text: '', color: '#999999', opacity: 0.2, font_size: 60 }, layout.watermark || {})
+				};
+				currentPageIndex = 0;
+				selectedBlockId = null;
+				renderPageTabs();
+				renderCanvas();
+				renderProperties();
+				refreshPageMetaControls();
+			}
+		};
+		$(document).trigger('pgfw-builder-ready');
 	});
 })(jQuery);

@@ -47,6 +47,11 @@ $pgfw_builder_data = $pgfw_plugin_admin->pgfw_admin_pdf_builder_data();
 			<button type="button" class="pgfw-btn pgfw-btn--ghost" id="pgfw-pdf-builder-open-templates">
 				<span class="dashicons dashicons-layout"></span> <?php esc_html_e( 'Choose a Template', 'pdf-generator-for-wp' ); ?>
 			</button>
+			<?php
+			if ( class_exists( 'PGFW_AI_Template' ) ) {
+				PGFW_AI_Template::markup();
+			}
+			?>
 
 			<button type="button" class="pgfw-btn pgfw-btn--primary" id="pgfw-pdf-builder-save">
 				<span class="dashicons dashicons-yes"></span> <?php esc_html_e( 'Save Layout', 'pdf-generator-for-wp' ); ?>
@@ -142,6 +147,11 @@ $pgfw_builder_data = $pgfw_plugin_admin->pgfw_admin_pdf_builder_data();
 		</div>
 	</div>
 
+	<?php
+	if ( class_exists( 'PGFW_AI_Template' ) ) {
+		PGFW_AI_Template::dialog();
+	}
+	?>
 	<div id="pgfw-pdf-builder-template-modal" class="pgfw-pdf-builder-modal" style="display:none;">
 		<div class="pgfw-pdf-builder-modal__backdrop"></div>
 		<div class="pgfw-pdf-builder-modal__dialog">
