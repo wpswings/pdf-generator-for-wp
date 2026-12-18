@@ -13,6 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-pgfw-ai-key-store.php';
 require_once __DIR__ . '/class-pgfw-ai-client.php';
+require_once __DIR__ . '/class-pgfw-ai-prompts.php';
+require_once __DIR__ . '/class-pgfw-ai-privacy.php';
+require_once __DIR__ . '/class-pgfw-ai-log.php';
 require_once __DIR__ . '/class-pgfw-ai-admin.php';
 
+PGFW_AI_Log::init();
+PGFW_AI_Privacy::init();
 PGFW_AI_Admin::init();
