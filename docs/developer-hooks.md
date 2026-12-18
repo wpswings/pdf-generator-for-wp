@@ -307,3 +307,16 @@ $url = pgfw_signed_url( 'file', $id, [ 'ttl' => HOUR_IN_SECONDS, 'user' => 0 ] )
 | Legacy (1.x) | `pgfw_pdf_download_button_filter` and the `wps_pgfw_*` hooks | `wps_pgfw_update_pdf_details_indb` |
 
 Each hook is documented with its parameters in a docblock next to its `apply_filters()` or `do_action()` call.
+
+## Chat with PDF / Flipbook (1.7.0)
+
+The PDF of a flipbook (`_fb_pdf_url`) or a PDF in the Media Library is read once with the bundled smalot/pdfparser (`package/lib/pdfparser`, LGPL-3.0). Its text is split into page-aware passages in `{prefix}pgfw_pdf_chunks`. Each question finds the best passages with BM25, and AI answers from those passages only, with page numbers. Without AI, the matching passages are shown.
+
+- REST: `POST /wp-json/pgfw/v2/chat` `{id, question}` → `{mode: ai|search|none, answer, sources: [{page, excerpt}]}`.
+- Placements: `[pgfw_pdf_chat id="123"]`, the `pgfw/pdf-chat` block, the "Chat with PDF" Elementor widget, or automatically under `[flipbook]`.
+- `pgfw_pdf_index_file` (filter): local PDF file of a document `($file, $type, $id)`.
+- `pgfw_pdf_index_stopwords` (filter): words ignored by search.
+- `pgfw_pdf_indexed` (action): after a PDF was indexed `($type, $id, $status)`.
+- `pgfw_chat_allowed` (filter): `true|WP_Error` whether the visitor may ask `($allowed, $id)`.
+- `pgfw_chat_answer` (filter): the answer `($result, $id, $question)`.
+- `pgfw_ai_prompt_chat` (filter) / `pdf-generator-for-wp/prompts/chat.txt` in the theme: the prompt.
