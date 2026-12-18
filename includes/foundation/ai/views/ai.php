@@ -139,6 +139,7 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Show on', 'pdf-generator-for-wp' ); ?></th>
 				<td>
+					<input type="hidden" name="pgfw_ai_summary[post_types][]" value="">
 					<?php foreach ( $pgfw_ai_types as $pgfw_ai_type ) : ?>
 						<label style="margin-right:12px;"><input type="checkbox" name="pgfw_ai_summary[post_types][]" value="<?php echo esc_attr( $pgfw_ai_type->name ); ?>" <?php checked( in_array( $pgfw_ai_type->name, $pgfw_ai_sum['post_types'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_type->labels->name ); ?></label>
 					<?php endforeach; ?>
@@ -173,6 +174,84 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 			<tr>
 				<th scope="row"><label for="pgfw-ai-sum-chars"><?php esc_html_e( 'Longest article', 'pdf-generator-for-wp' ); ?></label></th>
 				<td><input type="number" min="1000" step="1000" id="pgfw-ai-sum-chars" name="pgfw_ai_summary[max_chars]" value="<?php echo esc_attr( $pgfw_ai_sum['max_chars'] ); ?>"> <?php esc_html_e( 'characters sent to the AI; longer articles are cut at this length.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+		</table>
+		<?php
+		$pgfw_ai_cov  = PGFW_AI_Cover::settings();
+		$pgfw_ai_copy = PGFW_AI_Catalog_Copy::settings();
+		$pgfw_ai_run  = PGFW_AI_Catalog_Copy::run_state();
+		$pgfw_ai_cvg  = PGFW_AI_Catalog_Copy::coverage();
+		?>
+		<h3><?php esc_html_e( 'AI Cover Page', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Adds a cover page with an AI-written title, subtitle and intro as the first page of a post\'s PDF. Write or generate it in the "PDF cover page (AI)" box on the post edit screen. For those posts it replaces the classic cover page.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-cover-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'AI cover page', 'pdf-generator-for-wp' ); ?></th>
+				<td><label><input type="checkbox" name="pgfw_ai_cover_settings[enabled]" value="1" <?php checked( $pgfw_ai_cov['enabled'] ); ?>> <?php esc_html_e( 'Add the AI cover page to post PDFs', 'pdf-generator-for-wp' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Use on', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<input type="hidden" name="pgfw_ai_cover_settings[post_types][]" value="">
+					<?php foreach ( $pgfw_ai_types as $pgfw_ai_type ) : ?>
+						<label style="margin-right:12px;"><input type="checkbox" name="pgfw_ai_cover_settings[post_types][]" value="<?php echo esc_attr( $pgfw_ai_type->name ); ?>" <?php checked( in_array( $pgfw_ai_type->name, $pgfw_ai_cov['post_types'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_type->labels->name ); ?></label>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Layout', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<?php foreach ( PGFW_AI_Cover::layouts() as $pgfw_ai_id => $pgfw_ai_label ) : ?>
+						<label style="margin-right:12px;"><input type="radio" name="pgfw_ai_cover_settings[layout]" value="<?php echo esc_attr( $pgfw_ai_id ); ?>" <?php checked( $pgfw_ai_cov['layout'], $pgfw_ai_id ); ?>> <?php echo esc_html( $pgfw_ai_label ); ?></label>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Options', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<input type="hidden" name="pgfw_ai_cover_settings[image]" value="0">
+					<label><input type="checkbox" name="pgfw_ai_cover_settings[image]" value="1" <?php checked( $pgfw_ai_cov['image'] ); ?>> <?php esc_html_e( 'Show the featured image', 'pdf-generator-for-wp' ); ?></label><br>
+					<label><input type="checkbox" name="pgfw_ai_cover_settings[auto]" value="1" <?php checked( $pgfw_ai_cov['auto'] ); ?>> <?php esc_html_e( 'Write a cover automatically when a post is published (in the background)', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+		</table>
+
+		<h3><?php esc_html_e( 'AI Catalog Copy', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Short, catchy product descriptions written by AI for the product catalog PDF only. Your product pages are not changed. Edit any of them in the "Catalog copy (AI)" box on the product screen.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-copy-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Catalog copy', 'pdf-generator-for-wp' ); ?></th>
+				<td><label><input type="checkbox" name="pgfw_ai_catalog_copy[enabled]" value="1" <?php checked( $pgfw_ai_copy['enabled'] ); ?>> <?php esc_html_e( 'Use AI copy as the product description in the catalog PDF', 'pdf-generator-for-wp' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-copy-words"><?php esc_html_e( 'Length', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="8" max="80" id="pgfw-ai-copy-words" name="pgfw_ai_catalog_copy[words]" value="<?php echo esc_attr( $pgfw_ai_copy['words'] ); ?>" style="width:80px;"> <?php esc_html_e( 'words at most', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-copy-tone"><?php esc_html_e( 'Tone', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="pgfw-ai-copy-tone" name="pgfw_ai_catalog_copy[tone]" value="<?php echo esc_attr( $pgfw_ai_copy['tone'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. friendly, premium, technical', 'pdf-generator-for-wp' ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'All products', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<button type="submit" class="button" name="do" value="catalog_copy_all" <?php disabled( 'running' === $pgfw_ai_run['status'] ); ?>><?php esc_html_e( 'Save and generate for all products', 'pdf-generator-for-wp' ); ?></button>
+					<p class="description pgfw-ai-copy-status">
+						<?php
+						/* translators: 1: products with copy, 2: all products */
+						echo esc_html( sprintf( __( '%1$d of %2$d published products have catalog copy.', 'pdf-generator-for-wp' ), $pgfw_ai_cvg['with'], $pgfw_ai_cvg['total'] ) );
+						if ( 'running' === $pgfw_ai_run['status'] ) {
+							echo ' ' . esc_html__( 'Writing in the background…', 'pdf-generator-for-wp' );
+						} elseif ( 'done' === $pgfw_ai_run['status'] ) {
+							/* translators: 1: written, 2: failed, 3: skipped */
+							echo ' ' . esc_html( sprintf( __( 'Last run: %1$d written, %2$d failed, %3$d already up to date or edited by hand.', 'pdf-generator-for-wp' ), $pgfw_ai_run['done'], $pgfw_ai_run['failed'], $pgfw_ai_run['skipped'] ) );
+							if ( '' !== $pgfw_ai_run['error'] ) {
+								echo ' ' . esc_html( $pgfw_ai_run['error'] );
+							}
+						}
+						?>
+						<?php esc_html_e( 'Only products without copy, or whose details changed, are written. Copy edited by hand is kept.', 'pdf-generator-for-wp' ); ?>
+					</p>
+				</td>
 			</tr>
 		</table>
 		<h3><?php esc_html_e( 'Privacy and cache', 'pdf-generator-for-wp' ); ?></h3>
