@@ -176,6 +176,70 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 				<td><input type="number" min="1000" step="1000" id="pgfw-ai-sum-chars" name="pgfw_ai_summary[max_chars]" value="<?php echo esc_attr( $pgfw_ai_sum['max_chars'] ); ?>"> <?php esc_html_e( 'characters sent to the AI; longer articles are cut at this length.', 'pdf-generator-for-wp' ); ?></td>
 			</tr>
 		</table>
+		<?php $pgfw_ai_tr = PGFW_AI_Translate::settings(); ?>
+		<h3><?php esc_html_e( 'AI Translate PDF', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Adds a language picker so visitors can download the article as a PDF in their language. Each translation is made once and reused until the post changes. With WPML or Polylang, existing human translations are used instead of AI.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-translate-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Language picker', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="pgfw_ai_translate[enabled]" value="1" <?php checked( $pgfw_ai_tr['enabled'] ); ?>> <?php esc_html_e( 'Show the translated PDF picker', 'pdf-generator-for-wp' ); ?></label><br>
+					<input type="hidden" name="pgfw_ai_translate[human]" value="0">
+					<label><input type="checkbox" name="pgfw_ai_translate[human]" value="1" <?php checked( $pgfw_ai_tr['human'] ); ?>> <?php esc_html_e( 'Use WPML / Polylang translations when they exist', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Languages', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<input type="hidden" name="pgfw_ai_translate[languages][]" value="">
+					<div style="columns:4 140px;max-width:720px;">
+					<?php foreach ( PGFW_AI_Translate::languages() as $pgfw_ai_code => $pgfw_ai_name ) : ?>
+						<label style="display:block;"><input type="checkbox" name="pgfw_ai_translate[languages][]" value="<?php echo esc_attr( $pgfw_ai_code ); ?>" <?php checked( in_array( $pgfw_ai_code, $pgfw_ai_tr['languages'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_name ); ?></label>
+					<?php endforeach; ?>
+					</div>
+					<p class="description"><?php esc_html_e( 'The article\'s own language is not offered. PDFs use the DejaVu font: Hindi, Japanese, Korean and Chinese need a PDF font that supports them.', 'pdf-generator-for-wp' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Show on', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<input type="hidden" name="pgfw_ai_translate[post_types][]" value="">
+					<?php foreach ( $pgfw_ai_types as $pgfw_ai_type ) : ?>
+						<label style="margin-right:12px;"><input type="checkbox" name="pgfw_ai_translate[post_types][]" value="<?php echo esc_attr( $pgfw_ai_type->name ); ?>" <?php checked( in_array( $pgfw_ai_type->name, $pgfw_ai_tr['post_types'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_type->labels->name ); ?></label>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-tr-position"><?php esc_html_e( 'Position', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<select id="pgfw-ai-tr-position" name="pgfw_ai_translate[position]">
+						<option value="after_content" <?php selected( $pgfw_ai_tr['position'], 'after_content' ); ?>><?php esc_html_e( 'After the content', 'pdf-generator-for-wp' ); ?></option>
+						<option value="before_content" <?php selected( $pgfw_ai_tr['position'], 'before_content' ); ?>><?php esc_html_e( 'Before the content', 'pdf-generator-for-wp' ); ?></option>
+						<option value="shortcode" <?php selected( $pgfw_ai_tr['position'], 'shortcode' ); ?>><?php esc_html_e( 'Only where the shortcode is placed', 'pdf-generator-for-wp' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Shortcode: [pgfw_ai_translate] or [pgfw_ai_translate id="123" label="PDF in"].', 'pdf-generator-for-wp' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-tr-label"><?php esc_html_e( 'Picker text', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="pgfw-ai-tr-label" name="pgfw_ai_translate[label]" value="<?php echo esc_attr( $pgfw_ai_tr['label'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Who can use it', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label style="margin-right:12px;"><input type="radio" name="pgfw_ai_translate[audience]" value="everyone" <?php checked( $pgfw_ai_tr['audience'], 'everyone' ); ?>> <?php esc_html_e( 'Everyone', 'pdf-generator-for-wp' ); ?></label>
+					<label><input type="radio" name="pgfw_ai_translate[audience]" value="logged_in" <?php checked( $pgfw_ai_tr['audience'], 'logged_in' ); ?>> <?php esc_html_e( 'Logged-in users only', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-tr-limit"><?php esc_html_e( 'Visitor limit', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="0" id="pgfw-ai-tr-limit" name="pgfw_ai_translate[visitor_limit]" value="<?php echo esc_attr( $pgfw_ai_tr['visitor_limit'] ); ?>" style="width:80px;"> <?php esc_html_e( 'new translations per visitor per hour (0 = no limit). Translations that already exist do not count.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-tr-chars"><?php esc_html_e( 'Longest article', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="1000" step="1000" id="pgfw-ai-tr-chars" name="pgfw_ai_translate[max_chars]" value="<?php echo esc_attr( $pgfw_ai_tr['max_chars'] ); ?>"> <?php esc_html_e( 'characters of HTML translated; longer articles are cut at this length.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+		</table>
 		<?php
 		$pgfw_ai_cov  = PGFW_AI_Cover::settings();
 		$pgfw_ai_copy = PGFW_AI_Catalog_Copy::settings();

@@ -205,6 +205,8 @@ The monthly token limit applies to every call: when it is reached, calls return 
 
 **AI alt text:** saved to the image's `_wp_attachment_image_alt` (marked with `_pgfw_ai_alt`), only when empty unless done from the image screen. Action `pgfw_ai_alt_text_generated( $attachment_id, $alt )`. Images without alt in post PDFs get it from the Media Library. `PGFW_AI_Client::complete()` accepts `images` (`[ [ 'mime' => …, 'data' => base64 ] ]`) for all providers.
 
+**AI Translate PDF:** `POST /wp-json/pgfw/v2/ai/translate {post_id, lang}` returns `pending` (poll again) or `ready` with a 15-minute signed download link. Translations are stored per language in `_pgfw_ai_translations` and rebuilt when the post, the model or its clean-up changes. Hooks: `pgfw_ai_translate_languages( $languages )`, `pgfw_ai_translate_allowed( $allowed, $post, $lang )`, `pgfw_ai_translate_content( $html, $post )`, `pgfw_ai_translate_human( $id, $post_id, $lang )` (WPML/Polylang lookup), `pgfw_ai_translate_html( $html, $post, $lang, $result )`, action `pgfw_ai_translation_generated( $file_id, $post, $lang, $human_id )`. Template: `{theme}/pdf-generator-for-wp/ai/translation.php`. Shortcode `[pgfw_ai_translate id="" label=""]`.
+
 **Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---
