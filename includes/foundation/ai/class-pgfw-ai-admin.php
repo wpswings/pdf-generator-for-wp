@@ -113,6 +113,10 @@ class PGFW_AI_Admin {
 		$settings = PGFW_AI_Client::save( $raw );
 		$summary  = isset( $_POST['pgfw_ai_summary'] ) && is_array( $_POST['pgfw_ai_summary'] ) ? wp_unslash( $_POST['pgfw_ai_summary'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Summary::sanitize().
 		PGFW_AI_Summary::save( $summary );
+		$cover = isset( $_POST['pgfw_ai_cover_settings'] ) && is_array( $_POST['pgfw_ai_cover_settings'] ) ? wp_unslash( $_POST['pgfw_ai_cover_settings'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Cover::sanitize().
+		PGFW_AI_Cover::save( $cover );
+		$copy = isset( $_POST['pgfw_ai_catalog_copy'] ) && is_array( $_POST['pgfw_ai_catalog_copy'] ) ? wp_unslash( $_POST['pgfw_ai_catalog_copy'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Catalog_Copy::sanitize().
+		PGFW_AI_Catalog_Copy::save( $copy );
 		$notice   = array( true, __( 'AI settings saved.', 'pdf-generator-for-wp' ) );
 
 		$key = isset( $raw['api_key'] ) ? trim( sanitize_text_field( (string) $raw['api_key'] ) ) : '';
@@ -126,6 +130,10 @@ class PGFW_AI_Admin {
 		if ( 'clear_cache' === $do ) {
 			PGFW_AI_Client::clear_cache();
 			$notice = array( true, __( 'AI settings saved and the AI cache cleared.', 'pdf-generator-for-wp' ) );
+		}
+		if ( 'catalog_copy_all' === $do ) {
+			$started = PGFW_AI_Catalog_Copy::start();
+			$notice  = is_wp_error( $started ) ? array( false, $started->get_error_message() ) : array( true, __( 'Writing catalog copy for all products in the background. Reload this page to see the progress.', 'pdf-generator-for-wp' ) );
 		}
 		if ( 'test' === $do ) {
 			$result = PGFW_AI_Client::test();
