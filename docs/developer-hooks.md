@@ -184,7 +184,18 @@ The monthly token limit applies to every call: when it is reached, calls return 
 | `pgfw_ai_http_args( $args, $provider, $request )` | filter | Change the HTTP request (proxy, timeout, headers). |
 | `pgfw_ai_models( $models )` | filter | Models offered per provider. |
 | `pgfw_ai_request_completed( $result, $request )` | action | After a successful call. |
-| `pgfw_ai_request_failed( $error, $request )` | action | After a failed call. |
+| `pgfw_ai_request_failed( $error, $request )` | action | After a failed call (also when the token limit blocks it). |
+| `pgfw_ai_cache_hit( $result, $request )` | action | An answer was served from the cache. |
+| `pgfw_ai_prompt_{feature}( $prompt, $vars )` | filter | Change a feature's prompt (`[ system, prompt ]`). |
+| `pgfw_ai_redact_patterns( $patterns )` | filter | Personal-data patterns removed when *Remove personal data* is on. |
+| `pgfw_ai_prices( $prices )` | filter | USD per 1M tokens `[ input, output ]` per model, for the usage dashboard. |
+| `pgfw_ai_log_days( $days )` | filter | Days the usage log is kept (default 90). |
+
+**Prompts** are plain text files in `includes/foundation/ai/prompts/{feature}.txt`: the system part, a line `---USER---`, then the user part with `{{placeholders}}`. A theme can override any file by copying it to `{theme}/pdf-generator-for-wp/ai-prompts/{feature}.txt`. Load one with `PGFW_AI_Prompts::get( 'summary', array( 'content' => $text ) )`.
+
+**Cache:** identical requests (same provider, model and text) are answered from the cache for *Cache answers* days. Pass `'cache' => false` in a request to skip it, and call `PGFW_AI_Client::clear_cache()` to empty it.
+
+**Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---
 

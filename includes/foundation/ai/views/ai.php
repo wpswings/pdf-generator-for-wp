@@ -124,6 +124,28 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 				<td><input type="number" min="10" max="300" id="pgfw-ai-timeout" name="pgfw_ai[timeout]" value="<?php echo esc_attr( $pgfw_ai['timeout'] ); ?>"> <?php esc_html_e( 'seconds', 'pdf-generator-for-wp' ); ?></td>
 			</tr>
 		</table>
+		<h3><?php esc_html_e( 'Privacy and cache', 'pdf-generator-for-wp' ); ?></h3>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Remove personal data', 'pdf-generator-for-wp' ); ?></th>
+				<td><label><input type="checkbox" name="pgfw_ai[redact_pii]" value="1" <?php checked( $pgfw_ai['redact_pii'] ); ?>> <?php esc_html_e( 'Replace email addresses, phone numbers, card and bank numbers and IP addresses with placeholders before text is sent to the AI provider', 'pdf-generator-for-wp' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Cache answers', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="pgfw_ai[cache]" value="1" <?php checked( $pgfw_ai['cache'] ); ?>> <?php esc_html_e( 'Reuse the answer when exactly the same content is sent again (saves tokens)', 'pdf-generator-for-wp' ); ?></label><br>
+					<?php esc_html_e( 'Keep answers for', 'pdf-generator-for-wp' ); ?> <input type="number" min="1" max="365" name="pgfw_ai[cache_days]" value="<?php echo esc_attr( $pgfw_ai['cache_days'] ); ?>" style="width:80px;"> <?php esc_html_e( 'days', 'pdf-generator-for-wp' ); ?>
+					<button type="submit" class="button-link" name="do" value="clear_cache" style="margin-left:12px;"><?php esc_html_e( 'Clear cache', 'pdf-generator-for-wp' ); ?></button>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-privacy-text"><?php esc_html_e( 'Privacy notice', 'pdf-generator-for-wp' ); ?></label></th>
+				<td>
+					<textarea id="pgfw-ai-privacy-text" class="large-text" rows="4" readonly><?php echo esc_textarea( PGFW_AI_Privacy::notice_text() ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'Suggested text for your privacy policy. It is also added to Settings → Privacy → Policy guide while AI features are on.', 'pdf-generator-for-wp' ); ?></p>
+				</td>
+			</tr>
+		</table>
 		<p class="submit">
 			<button type="submit" class="button button-primary" name="do" value="save"><?php esc_html_e( 'Save settings', 'pdf-generator-for-wp' ); ?></button>
 			<button type="submit" class="button" name="do" value="test"><?php esc_html_e( 'Save and test connection', 'pdf-generator-for-wp' ); ?></button>
