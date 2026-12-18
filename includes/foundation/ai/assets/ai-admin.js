@@ -21,6 +21,8 @@
 				Object.keys( res.data.fields || {} ).forEach( function ( name ) {
 					var field = box.querySelector( '[data-field="' + name + '"]' );
 					if ( field ) { field.value = res.data.fields[ name ]; }
+					var mirror = box.dataset.mirror ? JSON.parse( box.dataset.mirror ) : {};
+					if ( mirror[ name ] && document.querySelector( mirror[ name ] ) ) { document.querySelector( mirror[ name ] ).value = res.data.fields[ name ]; }
 				} );
 				status.textContent = btn.dataset.done;
 			} )

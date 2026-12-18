@@ -20,6 +20,8 @@ require_once __DIR__ . '/class-pgfw-ai-summary.php';
 require_once __DIR__ . '/class-pgfw-ai-meta-box.php';
 require_once __DIR__ . '/class-pgfw-ai-cover.php';
 require_once __DIR__ . '/class-pgfw-ai-catalog-copy.php';
+require_once __DIR__ . '/class-pgfw-ai-cleanup.php';
+require_once __DIR__ . '/class-pgfw-ai-alt-text.php';
 require_once __DIR__ . '/class-pgfw-ai-admin.php';
 
 PGFW_AI_Log::init();
@@ -27,4 +29,6 @@ PGFW_AI_Privacy::init();
 PGFW_AI_Summary::init();
 PGFW_AI_Cover::init();
 PGFW_AI_Catalog_Copy::init();
+PGFW_AI_Cleanup::init();
+PGFW_AI_Alt_Text::init();
 PGFW_AI_Admin::init();

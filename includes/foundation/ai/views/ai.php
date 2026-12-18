@@ -254,6 +254,71 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 				</td>
 			</tr>
 		</table>
+		<?php
+		$pgfw_ai_cln     = PGFW_AI_Cleanup::settings();
+		$pgfw_ai_alt     = PGFW_AI_Alt_Text::settings();
+		$pgfw_ai_alt_run = PGFW_AI_Alt_Text::run_state();
+		?>
+		<h3><?php esc_html_e( 'Content clean-up', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Makes post PDFs print-ready: removes leftover shortcodes, ads, share buttons, related posts, newsletter boxes, forms and embeds. With AI, each post is also checked for blocks that are not part of the article, and for good places to start a new page. Your posts are not changed.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-cleanup-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Clean-up', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="pgfw_ai_cleanup[enabled]" value="1" <?php checked( $pgfw_ai_cln['enabled'] ); ?>> <?php esc_html_e( 'Clean up post PDFs', 'pdf-generator-for-wp' ); ?></label><br>
+					<label><input type="checkbox" name="pgfw_ai_cleanup[ai]" value="1" <?php checked( $pgfw_ai_cln['ai'] ); ?>> <?php esc_html_e( 'Use AI to find more clutter and suggest page breaks ("PDF clean-up" box on each post)', 'pdf-generator-for-wp' ); ?></label><br>
+					<label><input type="checkbox" name="pgfw_ai_cleanup[auto]" value="1" <?php checked( $pgfw_ai_cln['auto'] ); ?>> <?php esc_html_e( 'Analyse posts with AI automatically when they are published or changed (in the background)', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Use on', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<input type="hidden" name="pgfw_ai_cleanup[post_types][]" value="">
+					<?php foreach ( $pgfw_ai_types as $pgfw_ai_type ) : ?>
+						<label style="margin-right:12px;"><input type="checkbox" name="pgfw_ai_cleanup[post_types][]" value="<?php echo esc_attr( $pgfw_ai_type->name ); ?>" <?php checked( in_array( $pgfw_ai_type->name, $pgfw_ai_cln['post_types'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_type->labels->name ); ?></label>
+					<?php endforeach; ?>
+				</td>
+			</tr>
+		</table>
+
+		<h3><?php esc_html_e( 'AI alt text', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Describes images with AI and saves the text as their "Alternative Text" in the Media Library, so screen readers can describe them on your site and in PDFs. Existing alt text is kept. Needs a model that can read images.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-alt-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Alt text', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="pgfw_ai_alt_text[enabled]" value="1" <?php checked( $pgfw_ai_alt['enabled'] ); ?>> <?php esc_html_e( 'Enable AI alt text ("Alt text (AI)" box on each image)', 'pdf-generator-for-wp' ); ?></label><br>
+					<label><input type="checkbox" name="pgfw_ai_alt_text[auto]" value="1" <?php checked( $pgfw_ai_alt['auto'] ); ?>> <?php esc_html_e( 'Describe new images automatically when they are uploaded (in the background)', 'pdf-generator-for-wp' ); ?></label><br>
+					<input type="hidden" name="pgfw_ai_alt_text[pdf]" value="0">
+					<label><input type="checkbox" name="pgfw_ai_alt_text[pdf]" value="1" <?php checked( $pgfw_ai_alt['pdf'] ); ?>> <?php esc_html_e( 'In post PDFs, add the Media Library alt text to images that have none', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-alt-lang"><?php esc_html_e( 'Language', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="pgfw-ai-alt-lang" name="pgfw_ai_alt_text[language]" value="<?php echo esc_attr( $pgfw_ai_alt['language'] ); ?>" placeholder="<?php echo esc_attr( get_locale() ); ?>"> <p class="description"><?php esc_html_e( 'Leave empty to use the site language.', 'pdf-generator-for-wp' ); ?></p></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Existing images', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<button type="submit" class="button" name="do" value="alt_text_all" <?php disabled( 'running' === $pgfw_ai_alt_run['status'] ); ?>><?php esc_html_e( 'Save and describe images without alt text', 'pdf-generator-for-wp' ); ?></button>
+					<p class="description pgfw-ai-alt-status">
+						<?php
+						/* translators: %d: number of images */
+						echo esc_html( sprintf( _n( '%d image has no alt text.', '%d images have no alt text.', PGFW_AI_Alt_Text::missing_count(), 'pdf-generator-for-wp' ), PGFW_AI_Alt_Text::missing_count() ) );
+						if ( 'running' === $pgfw_ai_alt_run['status'] ) {
+							echo ' ' . esc_html__( 'Writing in the background…', 'pdf-generator-for-wp' );
+						} elseif ( 'done' === $pgfw_ai_alt_run['status'] ) {
+							/* translators: 1: written, 2: failed */
+							echo ' ' . esc_html( sprintf( __( 'Last run: %1$d written, %2$d failed.', 'pdf-generator-for-wp' ), $pgfw_ai_alt_run['done'], $pgfw_ai_alt_run['failed'] ) );
+							if ( '' !== $pgfw_ai_alt_run['error'] ) {
+								echo ' ' . esc_html( $pgfw_ai_alt_run['error'] );
+							}
+						}
+						?>
+					</p>
+				</td>
+			</tr>
+		</table>
 		<h3><?php esc_html_e( 'Privacy and cache', 'pdf-generator-for-wp' ); ?></h3>
 		<table class="form-table" role="presentation">
 			<tr>
