@@ -343,7 +343,11 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 				return wp_kses_post( apply_filters( 'the_content', $post->post_content ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter.
 			case 'static':
 			default:
-				return wp_kses_post( isset( $block['content'] ) ? $block['content'] : '' );
+				$content = isset( $block['content'] ) ? (string) $block['content'] : '';
+				if ( class_exists( 'PGFW_Smart_Tags' ) ) {
+					$content = PGFW_Smart_Tags::parse( $content, array( 'post' => $post ) );
+				}
+				return wp_kses_post( $content );
 		}
 	}
 
