@@ -11,11 +11,11 @@
 class Test_PGFW_AI_Chat extends WP_UnitTestCase {
 
 	/**
-	 * AI request bodies.
+	 * Mock AI provider.
 	 *
-	 * @var array
+	 * @var PGFW_AI_Mock
 	 */
-	private $calls = array();
+	private $ai;
 
 	/**
 	 * PDF attachment.
@@ -29,30 +29,30 @@ class Test_PGFW_AI_Chat extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		foreach ( array( PGFW_AI_Client::OPTION, PGFW_AI_Client::USAGE, PGFW_AI_Key_Store::OPTION, PGFW_AI_Chat::OPTION ) as $option ) {
-			delete_option( $option );
-		}
+		delete_option( PGFW_AI_Chat::OPTION );
 		PGFW_PDF_Index::install();
-		PGFW_AI_Client::save(
+		$this->ai = PGFW_AI_Mock::start(
+			'openai',
 			array(
-				'enabled'     => 1,
-				'provider'    => 'openai',
 				'monthly_cap' => 0,
 				'cache'       => 0,
 			)
 		);
-		PGFW_AI_Key_Store::set( 'openai', 'sk-test' );
+		$this->ai->otherwise(
+			array(
+				'answer' => 'Feed the colony fondant or thick sugar syrup in winter (p. 2).',
+				'pages'  => array( 2 ),
+			)
+		);
 		PGFW_AI_Chat::save( array( 'enabled' => 1 ) );
-		$this->pdf   = $this->make_pdf();
-		$this->calls = array();
-		add_filter( 'pre_http_request', array( $this, 'mock_http' ), 10, 3 );
+		$this->pdf = $this->make_pdf();
 	}
 
 	/**
 	 * Tear down.
 	 */
 	public function tear_down() {
-		remove_filter( 'pre_http_request', array( $this, 'mock_http' ), 10 );
+		$this->ai->stop();
 		parent::tear_down();
 	}
 
@@ -81,41 +81,6 @@ class Test_PGFW_AI_Chat extends WP_UnitTestCase {
 		);
 		update_attached_file( $id, $upload['file'] );
 		return $id;
-	}
-
-	/**
-	 * Fake AI answer citing page 2.
-	 *
-	 * @param mixed  $pre  Pre.
-	 * @param array  $args Args.
-	 * @param string $url  URL.
-	 * @return array
-	 */
-	public function mock_http( $pre, $args, $url ) {
-		$this->calls[] = json_decode( $args['body'], true );
-		$text          = wp_json_encode(
-			array(
-				'answer' => 'Feed the colony fondant or thick sugar syrup in winter (p. 2).',
-				'pages'  => array( 2 ),
-			)
-		);
-		return array(
-			'headers'  => array(),
-			'body'     => wp_json_encode(
-				array(
-					'choices' => array( array( 'message' => array( 'content' => $text ) ) ),
-					'usage'   => array(
-						'prompt_tokens'     => 10,
-						'completion_tokens' => 10,
-					),
-				)
-			),
-			'response' => array(
-				'code'    => 200,
-				'message' => '',
-			),
-			'cookies'  => array(),
-		);
 	}
 
 	/**
@@ -186,13 +151,13 @@ class Test_PGFW_AI_Chat extends WP_UnitTestCase {
 		$this->assertSame( 'ai', $result['mode'] );
 		$this->assertStringContainsString( 'fondant', $result['answer'] );
 		$this->assertSame( array( 2 ), wp_list_pluck( $result['sources'], 'page' ), 'only cited pages' );
-		$user = end( $this->calls[0]['messages'] )['content'];
+		$user = $this->ai->last()['prompt'];
 		$this->assertStringContainsString( 'Document: Bee guide', $user );
 		$this->assertStringContainsString( '[p. 2]', $user );
 		$this->assertStringContainsString( 'Question: What should I feed bees in winter?', $user );
 
 		$this->assertSame( 'none', PGFW_AI_Chat::answer( $this->pdf, 'xylophone' )['mode'] );
-		$this->assertCount( 1, $this->calls, 'no AI call when nothing matches' );
+		$this->assertSame( 1, $this->ai->count(), 'no AI call when nothing matches' );
 
 		PGFW_AI_Client::save( array_merge( PGFW_AI_Client::settings(), array( 'enabled' => 0 ) ) );
 		$search = PGFW_AI_Chat::answer( $this->pdf, 'swarm' );
