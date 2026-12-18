@@ -118,7 +118,7 @@ class PGFW_AI_Cleanup {
 		 */
 		$words = (array) apply_filters(
 			'pgfw_cleanup_noise_words',
-			array( 'advert', 'advertisement', 'ads', 'ad-slot', 'adsbygoogle', 'sponsored', 'share', 'sharing', 'sharedaddy', 'social', 'jp-relatedposts', 'related-posts', 'related', 'newsletter', 'subscribe', 'breadcrumb', 'breadcrumbs', 'cookie', 'popup', 'pgfw-ai-summary', 'wps-pgfw-pdf-generate-icon__wrapper-frontend' )
+			array( 'advert', 'advertisement', 'ads', 'ad-slot', 'adsbygoogle', 'sponsored', 'share', 'sharing', 'sharedaddy', 'social', 'jp-relatedposts', 'related-posts', 'related', 'newsletter', 'subscribe', 'breadcrumb', 'breadcrumbs', 'cookie', 'popup', 'pgfw-ai-summary', 'pgfw-ai-translate', 'wps-pgfw-pdf-generate-icon__wrapper-frontend' )
 		);
 		$words = array_map(
 			function ( $word ) {
@@ -178,6 +178,28 @@ class PGFW_AI_Cleanup {
 			$html .= $dom->saveHTML( $child );
 		}
 		return $html;
+	}
+
+	/**
+	 * Outer HTML of each top-level node (for splitting long content into parts).
+	 *
+	 * @param string $html HTML.
+	 * @return string[]
+	 */
+	public static function split( $html ) {
+		$loaded = self::load( $html );
+		if ( ! $loaded ) {
+			return '' === trim( (string) $html ) ? array() : array( (string) $html );
+		}
+		list( $dom, $root ) = $loaded;
+		$parts              = array();
+		foreach ( $root->childNodes as $node ) {
+			$part = $dom->saveHTML( $node );
+			if ( '' !== trim( $part ) ) {
+				$parts[] = $part;
+			}
+		}
+		return $parts;
 	}
 
 	/**
@@ -260,6 +282,22 @@ class PGFW_AI_Cleanup {
 			}
 		}
 		return self::save_html( $dom, $root );
+	}
+
+	/**
+	 * Clean HTML of one post for a PDF: basic clean-up, plus its AI analysis when enabled.
+	 *
+	 * @param string $html    HTML.
+	 * @param int    $post_id Post ID.
+	 * @return string
+	 */
+	public static function clean_post( $html, $post_id ) {
+		$settings = self::settings();
+		if ( ! $settings['enabled'] || get_post_meta( $post_id, self::OFF, true ) ) {
+			return self::clean( $html );
+		}
+		$analysis = $settings['ai'] ? get_post_meta( $post_id, self::META, true ) : null;
+		return is_array( $analysis ) ? self::clean( $html, (array) $analysis['remove'], (array) $analysis['breaks'] ) : self::clean( $html );
 	}
 
 	/**
