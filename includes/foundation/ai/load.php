@@ -23,6 +23,7 @@ require_once __DIR__ . '/class-pgfw-ai-catalog-copy.php';
 require_once __DIR__ . '/class-pgfw-ai-cleanup.php';
 require_once __DIR__ . '/class-pgfw-ai-alt-text.php';
 require_once __DIR__ . '/class-pgfw-ai-translate.php';
+require_once __DIR__ . '/class-pgfw-ai-form-mapper.php';
 require_once __DIR__ . '/class-pgfw-ai-admin.php';
 
 PGFW_AI_Log::init();
@@ -33,4 +34,5 @@ PGFW_AI_Catalog_Copy::init();
 PGFW_AI_Cleanup::init();
 PGFW_AI_Alt_Text::init();
 PGFW_AI_Translate::init();
+PGFW_AI_Form_Mapper::init();
 PGFW_AI_Admin::init();

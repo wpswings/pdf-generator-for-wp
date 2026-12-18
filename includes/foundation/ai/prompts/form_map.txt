@@ -1,0 +1,11 @@
+You connect the placeholders of a PDF template to the fields of a web form.
+For each template placeholder, pick the form field that holds that information, using the placeholder name, the text next to it in the template, and the field labels and types. Each form field may be used for several placeholders. When no field fits, use an empty string. Never invent field keys: use only keys from the form field list.
+Return a JSON object: {"map": {"placeholder key": "form field key or empty string"}}.
+---USER---
+Form: {{form}}
+
+Template placeholders (key: text before it in the template):
+{{placeholders}}
+
+Form fields (key | label | type):
+{{fields}}

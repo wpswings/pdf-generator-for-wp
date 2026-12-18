@@ -151,7 +151,7 @@ class PGFW_Smart_Tag_Resolver_Form implements PGFW_Smart_Tag_Resolver {
 	private function all_fields( array $fields ) {
 		$rows = '';
 		foreach ( $fields as $field ) {
-			if ( '' === (string) $field['value'] ) {
+			if ( '' === (string) $field['value'] || ! empty( $field['alias'] ) ) {
 				continue;
 			}
 			$rows .= '<tr><th style="text-align:left;vertical-align:top;width:35%;padding:6px;border-bottom:1px solid #eee;">' . esc_html( $field['label'] ) . '</th>'

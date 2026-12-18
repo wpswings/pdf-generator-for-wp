@@ -207,6 +207,8 @@ The monthly token limit applies to every call: when it is reached, calls return 
 
 **AI Translate PDF:** `POST /wp-json/pgfw/v2/ai/translate {post_id, lang}` returns `pending` (poll again) or `ready` with a 15-minute signed download link. Translations are stored per language in `_pgfw_ai_translations` and rebuilt when the post, the model or its clean-up changes. Hooks: `pgfw_ai_translate_languages( $languages )`, `pgfw_ai_translate_allowed( $allowed, $post, $lang )`, `pgfw_ai_translate_content( $html, $post )`, `pgfw_ai_translate_human( $id, $post_id, $lang )` (WPML/Polylang lookup), `pgfw_ai_translate_html( $html, $post, $lang, $result )`, action `pgfw_ai_translation_generated( $file_id, $post, $lang, $human_id )`. Template: `{theme}/pdf-generator-for-wp/ai/translation.php`. Shortcode `[pgfw_ai_translate id="" label=""]`.
 
+**Form field mapping:** each form's PDF settings hold `field_map` (template field key => form field key). Placeholders such as `{{form.field.email}}` resolve to the mapped field when the form has no field with that key, so one template works with any form. `PGFW_Form_Settings::template_keys( $html )` lists a template's field keys. The AI Form Mapper (`PGFW_AI_Form_Mapper::suggest()`, button "Map fields with AI" in the Forms tab) only suggests the map, using the prompt `prompts/form_map.txt`.
+
 **Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---
