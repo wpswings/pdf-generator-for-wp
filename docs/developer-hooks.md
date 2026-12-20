@@ -348,3 +348,18 @@ Settings: **Body** › Table of contents / title / headings / Bookmarks. **Foote
 - `pgfw_flipbook_gate_text` (filter): text above the lead form.
 - `pgfw_flipbook_tracked` (action): `($post_id, $event, $value)`.
 - `pgfw_lead_gate_required` (filter) is also called with source `flipbook` and the flipbook ID.
+
+## Analytics (1.7.0)
+
+PDF Generator › **Analytics**:
+- Tiles: PDFs generated (with total size), downloads, emails sent, AI requests (tokens and cost), flipbook views, leads.
+- A bar chart per day (click a tile to change the metric) with a table view.
+- Top posts and Top users tables.
+- CSV exports: per post, per user, all activity.
+
+Data: `{prefix}pgfw_activity` is fed by the existing document events (`pgfw_after_generate`, `pgfw_after_download`, `pgfw_after_email`), plus `pgfw_flipbook_tracked` (views) and `pgfw_lead_captured`. AI usage is read from the AI usage log (`{prefix}pgfw_ai_log`). An email is tied to its post through the file it attaches; recipients are not stored. Rows older than 365 days are removed by the daily cleanup, and a deleted user's rows are anonymized.
+
+- `pgfw_analytics_record` (filter): row before it is stored; return false to skip it.
+- `pgfw_analytics_retention_days` (filter): days kept (0 keeps everything).
+- `pgfw_analytics_capability` (filter): capability needed for the dashboard and exports (default `manage_options`).
+- `PGFW_Analytics::record( $type, $data )`: add your own activity.
