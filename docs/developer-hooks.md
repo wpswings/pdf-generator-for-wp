@@ -209,6 +209,8 @@ The monthly token limit applies to every call: when it is reached, calls return 
 
 **Form field mapping:** each form's PDF settings hold `field_map` (template field key => form field key). Placeholders such as `{{form.field.email}}` resolve to the mapped field when the form has no field with that key, so one template works with any form. `PGFW_Form_Settings::template_keys( $html )` lists a template's field keys. The AI Form Mapper (`PGFW_AI_Form_Mapper::suggest()`, button "Map fields with AI" in the Forms tab) only suggests the map, using the prompt `prompts/form_map.txt`.
 
+**AI Template Generator:** "Generate with AI" in the PDF Builder sends a description, the page size, the post type and its custom fields. The answer must be a `pgfw-builder` v2 document. It is checked with `PGFW_Builder_Schema::validate()` and `sanitize()`, then limited to text, image (featured image), meta (known keys only) and rectangle blocks, kept inside the page, at most 3 pages and 40 blocks per page. Filter the result with `pgfw_ai_template_document( $doc )`; the prompt is `prompts/builder_template.txt`. The Builder exposes `window.pgfwBuilder` (`postType()`, `pageSize()`, `metaFields()`, `applyLayout( v1Layout )`) and fires `pgfw-builder-ready` on `document`. Static text blocks now resolve smart tags (`{{site.name}}`, `{{post.title}}`, …) in the PDF.
+
 **Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---
