@@ -22,9 +22,19 @@ class PGFW_AI_Admin {
 	const TAB = 'pdf-generator-for-wp-ai';
 
 	/**
+	 * Usage dashboard tab key.
+	 */
+	const USAGE_TAB = 'pdf-generator-for-wp-ai-usage';
+
+	/**
 	 * Form action.
 	 */
 	const ACTION = 'pgfw_ai_settings';
+
+	/**
+	 * Usage dashboard action.
+	 */
+	const USAGE_ACTION = 'pgfw_ai_usage';
 
 	/**
 	 * Hooks.
@@ -35,6 +45,7 @@ class PGFW_AI_Admin {
 		add_filter( 'wps_pgfw_plugin_standard_admin_settings_tabs', array( __CLASS__, 'add_tab' ) );
 		add_filter( 'wps_pgfw_setting_page_loading_filter_hook', array( __CLASS__, 'tab_view' ), 10, 2 );
 		add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'handle' ) );
+		add_action( 'admin_post_' . self::USAGE_ACTION, array( __CLASS__, 'handle_usage' ) );
 	}
 
 	/**
@@ -47,6 +58,10 @@ class PGFW_AI_Admin {
 		$tabs[ self::TAB ] = array(
 			'title' => esc_html__( 'AI', 'pdf-generator-for-wp' ),
 			'name'  => self::TAB,
+		);
+		$tabs[ self::USAGE_TAB ] = array(
+			'title' => esc_html__( 'AI usage', 'pdf-generator-for-wp' ),
+			'name'  => self::USAGE_TAB,
 		);
 		return $tabs;
 	}
@@ -62,19 +77,23 @@ class PGFW_AI_Admin {
 		if ( 'admin/partials/' . self::TAB . '.php' === $path ) {
 			return __DIR__ . '/views/ai.php';
 		}
+		if ( 'admin/partials/' . self::USAGE_TAB . '.php' === $path ) {
+			return __DIR__ . '/views/usage.php';
+		}
 		return $file;
 	}
 
 	/**
 	 * Tab URL.
 	 *
+	 * @param string $tab Tab key.
 	 * @return string
 	 */
-	public static function url() {
+	public static function url( $tab = self::TAB ) {
 		return add_query_arg(
 			array(
 				'page'     => 'pdf_generator_for_wp_menu',
-				'pgfw_tab' => self::TAB,
+				'pgfw_tab' => $tab,
 			),
 			admin_url( 'admin.php' )
 		);
@@ -101,7 +120,12 @@ class PGFW_AI_Admin {
 			$notice = array( false, __( 'The API key could not be encrypted and was not saved.', 'pdf-generator-for-wp' ) );
 		}
 
-		if ( isset( $_POST['do'] ) && 'test' === sanitize_key( wp_unslash( $_POST['do'] ) ) ) {
+		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		if ( 'clear_cache' === $do ) {
+			PGFW_AI_Client::clear_cache();
+			$notice = array( true, __( 'AI settings saved and the AI cache cleared.', 'pdf-generator-for-wp' ) );
+		}
+		if ( 'test' === $do ) {
 			$result = PGFW_AI_Client::test();
 			$notice = is_wp_error( $result )
 				? array( false, __( 'Connection test failed: ', 'pdf-generator-for-wp' ) . $result->get_error_message() )
@@ -110,6 +134,29 @@ class PGFW_AI_Admin {
 		}
 		set_transient( 'pgfw_ai_notice_' . get_current_user_id(), $notice, MINUTE_IN_SECONDS );
 		wp_safe_redirect( self::url() );
+		exit;
+	}
+
+	/**
+	 * Usage dashboard actions: clear cache, delete log.
+	 *
+	 * @return void
+	 */
+	public static function handle_usage() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'pdf-generator-for-wp' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::USAGE_ACTION );
+		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		if ( 'clear_log' === $do ) {
+			PGFW_AI_Log::clear();
+			$notice = array( true, __( 'AI usage log deleted.', 'pdf-generator-for-wp' ) );
+		} else {
+			PGFW_AI_Client::clear_cache();
+			$notice = array( true, __( 'AI cache cleared.', 'pdf-generator-for-wp' ) );
+		}
+		set_transient( 'pgfw_ai_notice_' . get_current_user_id(), $notice, MINUTE_IN_SECONDS );
+		wp_safe_redirect( self::url( self::USAGE_TAB ) );
 		exit;
 	}
 }

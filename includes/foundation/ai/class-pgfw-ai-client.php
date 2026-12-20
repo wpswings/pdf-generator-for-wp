@@ -33,6 +33,11 @@ class PGFW_AI_Client {
 	const USAGE = 'pgfw_ai_usage';
 
 	/**
+	 * Cache generation option (bumped to clear the cache).
+	 */
+	const CACHE_GEN = 'pgfw_ai_cache_gen';
+
+	/**
 	 * Anthropic API version header.
 	 */
 	const ANTHROPIC_VERSION = '2026-10-21';
@@ -118,6 +123,9 @@ class PGFW_AI_Client {
 			'monthly_cap'  => isset( $raw['monthly_cap'] ) ? max( 0, (int) $raw['monthly_cap'] ) : 500000,
 			'max_tokens'   => isset( $raw['max_tokens'] ) ? min( 64000, max( 256, (int) $raw['max_tokens'] ) ) : 8000,
 			'timeout'      => isset( $raw['timeout'] ) ? min( 300, max( 10, (int) $raw['timeout'] ) ) : 90,
+			'cache'        => array_key_exists( 'cache', $raw ) ? ! empty( $raw['cache'] ) : true,
+			'cache_days'   => isset( $raw['cache_days'] ) ? min( 365, max( 1, (int) $raw['cache_days'] ) ) : 30,
+			'redact_pii'   => ! empty( $raw['redact_pii'] ),
 		);
 	}
 
@@ -242,11 +250,14 @@ class PGFW_AI_Client {
 		$request  = wp_parse_args(
 			$request,
 			array(
-				'system'     => '',
-				'prompt'     => '',
-				'max_tokens' => $settings['max_tokens'],
-				'json'       => false,
-				'feature'    => 'general',
+				'system'      => '',
+				'prompt'      => '',
+				'max_tokens'  => $settings['max_tokens'],
+				'json'        => false,
+				'feature'     => 'general',
+				'cache'       => true,
+				'object_type' => '',
+				'object_id'   => 0,
 			)
 		);
 		/**
@@ -262,20 +273,44 @@ class PGFW_AI_Client {
 		if ( ! $settings['enabled'] ) {
 			return new WP_Error( 'pgfw_ai_disabled', __( 'AI features are turned off. Turn them on in PDF Generator → AI.', 'pdf-generator-for-wp' ) );
 		}
+		if ( $settings['redact_pii'] ) {
+			$request['system'] = PGFW_AI_Privacy::redact( (string) $request['system'] );
+			$request['prompt'] = PGFW_AI_Privacy::redact( (string) $request['prompt'] );
+		}
 		if ( $request['json'] ) {
 			$request['system'] = trim( $request['system'] . "\n\nRespond with one valid JSON object only, no code fences or other text." );
+		}
+
+		$layer     = self::shared_layer();
+		$cache_key = $settings['cache'] && $request['cache'] ? self::cache_key( $request, $layer ? 'shared' : $settings['provider'], self::model( $settings ) ) : '';
+		if ( '' !== $cache_key ) {
+			$hit = get_transient( $cache_key );
+			if ( is_array( $hit ) && isset( $hit['text'] ) ) {
+				$hit['cached'] = true;
+				/**
+				 * Fires when an AI answer is served from the cache (no tokens used).
+				 *
+				 * @since 1.7.0
+				 * @param array $hit     Cached result.
+				 * @param array $request Request.
+				 */
+				do_action( 'pgfw_ai_cache_hit', $hit, $request );
+				return $hit;
+			}
 		}
 
 		$remaining = self::remaining();
 		if ( null !== $remaining ) {
 			$needed = self::estimate_tokens( $request['system'] . $request['prompt'] );
 			if ( $remaining - $needed < 256 ) {
-				return new WP_Error( 'pgfw_ai_cap_reached', __( 'The monthly AI token limit has been reached. Raise it in PDF Generator → AI or wait until next month.', 'pdf-generator-for-wp' ) );
+				$error = new WP_Error( 'pgfw_ai_cap_reached', __( 'The monthly AI token limit has been reached. Raise it in PDF Generator → AI or wait until next month.', 'pdf-generator-for-wp' ) );
+				/** This action is documented in includes/foundation/ai/class-pgfw-ai-client.php */
+				do_action( 'pgfw_ai_request_failed', $error, $request );
+				return $error;
 			}
 			$request['max_tokens'] = min( (int) $request['max_tokens'], $remaining - $needed );
 		}
 
-		$layer  = self::shared_layer();
 		$result = $layer ? call_user_func( $layer, $request ) : self::send( $request, $settings );
 		if ( is_wp_error( $result ) ) {
 			/**
@@ -299,7 +334,11 @@ class PGFW_AI_Client {
 				'stop'          => '',
 			)
 		);
+		$result['cached'] = false;
 		self::record( (int) $result['input_tokens'], (int) $result['output_tokens'] );
+		if ( '' !== $cache_key ) {
+			set_transient( $cache_key, $result, $settings['cache_days'] * DAY_IN_SECONDS );
+		}
 
 		/**
 		 * Fires after a successful AI request (used by the usage log).
@@ -353,18 +392,47 @@ class PGFW_AI_Client {
 	}
 
 	/**
-	 * Send the "Reply with OK" test.
+	 * Send the connection test (never cached).
 	 *
 	 * @return array|WP_Error
 	 */
 	public static function test() {
+		$prompt = PGFW_AI_Prompts::get( 'connection_test' );
+		if ( is_wp_error( $prompt ) ) {
+			return $prompt;
+		}
 		return self::complete(
-			array(
-				'prompt'     => 'Reply with the single word OK.',
-				'max_tokens' => 2048,
-				'feature'    => 'test',
+			array_merge(
+				$prompt,
+				array(
+					'max_tokens' => 2048,
+					'feature'    => 'test',
+					'cache'      => false,
+				)
 			)
 		);
+	}
+
+	/**
+	 * Cache key: a hash of everything that shapes the answer.
+	 *
+	 * @param array  $request  Request.
+	 * @param string $provider Provider.
+	 * @param string $model    Model.
+	 * @return string
+	 */
+	public static function cache_key( array $request, $provider, $model ) {
+		$parts = array( (int) get_option( self::CACHE_GEN, 1 ), $provider, $model, $request['system'], $request['prompt'], (int) ! empty( $request['json'] ) );
+		return 'pgfw_ai_' . substr( hash( 'sha256', (string) wp_json_encode( $parts ) ), 0, 40 );
+	}
+
+	/**
+	 * Clear the answer cache (old entries are never read again and expire on their own).
+	 *
+	 * @return void
+	 */
+	public static function clear_cache() {
+		update_option( self::CACHE_GEN, (int) get_option( self::CACHE_GEN, 1 ) + 1, false );
 	}
 
 	/**
