@@ -75,6 +75,7 @@ $pgfw_ls_fields = array(
 				<td>
 					<?php $pgfw_ls_check( $pgfw_ls_name . '[gate_download_button]', $pgfw_ls['gate_download_button'], __( '"Download PDF" button on posts and pages', 'pdf-generator-for-wp' ) ); ?><br>
 					<?php $pgfw_ls_check( $pgfw_ls_name . '[gate_catalog]', $pgfw_ls['gate_catalog'], __( 'Public product catalog link', 'pdf-generator-for-wp' ) ); ?><br>
+					<?php $pgfw_ls_check( $pgfw_ls_name . '[gate_flipbook]', $pgfw_ls['gate_flipbook'], __( 'Flipbooks (ask before the flipbook is shown)', 'pdf-generator-for-wp' ) ); ?><br>
 					<?php $pgfw_ls_check( $pgfw_ls_name . '[skip_logged_in]', $pgfw_ls['skip_logged_in'], __( 'Do not ask logged-in users', 'pdf-generator-for-wp' ) ); ?>
 				</td>
 			</tr>
@@ -199,6 +200,9 @@ $pgfw_ls_fields = array(
 						<?php
 						if ( 'download_button' === $pgfw_ls_lead['source'] && $pgfw_ls_lead['object_id'] ) {
 							echo esc_html( get_the_title( (int) $pgfw_ls_lead['object_id'] ) );
+						} elseif ( 'flipbook' === $pgfw_ls_lead['source'] && $pgfw_ls_lead['object_id'] ) {
+							/* translators: %s: flipbook title */
+							echo esc_html( sprintf( __( 'Flipbook: %s', 'pdf-generator-for-wp' ), get_the_title( (int) $pgfw_ls_lead['object_id'] ) ) );
 						} elseif ( 'catalog' === $pgfw_ls_lead['source'] ) {
 							esc_html_e( 'Product catalog', 'pdf-generator-for-wp' );
 						} else {

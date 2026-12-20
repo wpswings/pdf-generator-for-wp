@@ -334,3 +334,17 @@ Settings: **Body** › Table of contents / title / headings / Bookmarks. **Foote
 - `pgfw_toc_headings` (filter): headings listed `($listed, $headings)`.
 - `pgfw_toc_html` (filter): TOC markup (keep the `{{PGFW_TOC_PAGE:id}}` tokens).
 - `pgfw_pdf_bookmarks` (filter): bookmarks `[title, level, page, y]`.
+
+## Flipbook search, lead gate and views (1.7.0)
+
+- **Search:** when a flipbook's PDF is in the Media Library, the text of each page is saved with the flipbook (`_fb_page_text`). A search box then appears above the book; clicking a result turns to that page. Image-only flipbooks have no search.
+- **Lead gate:** Lead capture › Gate these downloads › "Flipbooks". The `[flipbook]` shortcode shows the email form instead of the book, and the page images are not sent. The lead is stored with source `flipbook`.
+- **Views:** views, unique visitors (per day), views in the last 30 days, average pages read, and when it was last viewed. Shown in the "Views and search" box on the flipbook edit screen and in the Views column (`_fb_stats`).
+- REST (public, the gate applies): `GET pgfw/v1/flipbook/{id}/search?q=` and `POST pgfw/v1/flipbook/{id}/track` (`event=view&unique=0|1` or `event=read&pages=N`; 120 requests/hour per IP).
+- `pgfw_flipbook_page_text` (filter): page text `($text, $post_id)`.
+- `pgfw_flipbook_search_enabled` (filter): show the search box `($enabled, $post_id)`.
+- `pgfw_flipbook_track` (filter): count views `($enabled, $post_id)`.
+- `pgfw_flipbook_track_rate_limit` (filter): tracking requests per IP per hour.
+- `pgfw_flipbook_gate_text` (filter): text above the lead form.
+- `pgfw_flipbook_tracked` (action): `($post_id, $event, $value)`.
+- `pgfw_lead_gate_required` (filter) is also called with source `flipbook` and the flipbook ID.

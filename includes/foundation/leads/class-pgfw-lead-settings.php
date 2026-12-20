@@ -24,7 +24,7 @@ class PGFW_Lead_Settings {
 	/**
 	 * Boolean keys.
 	 */
-	const FLAGS = array( 'enabled', 'gate_download_button', 'gate_catalog', 'skip_logged_in', 'ask_name', 'require_name', 'consent_required' );
+	const FLAGS = array( 'enabled', 'gate_download_button', 'gate_catalog', 'gate_flipbook', 'skip_logged_in', 'ask_name', 'require_name', 'consent_required' );
 
 	/**
 	 * Provider fields: provider => field => type (flag, secret, text, url, int).
@@ -69,6 +69,7 @@ class PGFW_Lead_Settings {
 			'enabled'              => false,
 			'gate_download_button' => true,
 			'gate_catalog'         => true,
+			'gate_flipbook'        => false,
 			'skip_logged_in'       => true,
 			'ask_name'             => true,
 			'require_name'         => false,
