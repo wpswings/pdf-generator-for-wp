@@ -383,6 +383,43 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 				</td>
 			</tr>
 		</table>
+		<?php $pgfw_ai_chat = PGFW_AI_Chat::settings(); ?>
+		<h3><?php esc_html_e( 'Chat with PDF', 'pdf-generator-for-wp' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Visitors can ask questions about a flipbook or a PDF and get short answers with page numbers. Turn it on per document in its "Chat with this PDF" box. The PDF is read once; each question sends only the best matching passages to the AI. Without AI, the matching passages are shown.', 'pdf-generator-for-wp' ); ?></p>
+		<table class="form-table pgfw-ai-chat-settings" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Chat', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="pgfw_ai_chat[enabled]" value="1" <?php checked( $pgfw_ai_chat['enabled'] ); ?>> <?php esc_html_e( 'Enable Chat with PDF', 'pdf-generator-for-wp' ); ?></label><br>
+					<input type="hidden" name="pgfw_ai_chat[auto]" value="0">
+					<label><input type="checkbox" name="pgfw_ai_chat[auto]" value="1" <?php checked( $pgfw_ai_chat['auto'] ); ?>> <?php esc_html_e( 'Show the question box under flipbooks automatically', 'pdf-generator-for-wp' ); ?></label>
+					<p class="description"><?php esc_html_e( 'Elsewhere: shortcode [pgfw_pdf_chat id="123"], the "Chat with PDF" block, or the Elementor widget.', 'pdf-generator-for-wp' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-chat-title"><?php esc_html_e( 'Box title', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="regular-text" id="pgfw-ai-chat-title" name="pgfw_ai_chat[title]" value="<?php echo esc_attr( $pgfw_ai_chat['title'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-chat-welcome"><?php esc_html_e( 'Welcome text', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="text" class="large-text" id="pgfw-ai-chat-welcome" name="pgfw_ai_chat[welcome]" value="<?php echo esc_attr( $pgfw_ai_chat['welcome'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Who can use it', 'pdf-generator-for-wp' ); ?></th>
+				<td>
+					<label style="margin-right:12px;"><input type="radio" name="pgfw_ai_chat[audience]" value="everyone" <?php checked( $pgfw_ai_chat['audience'], 'everyone' ); ?>> <?php esc_html_e( 'Everyone', 'pdf-generator-for-wp' ); ?></label>
+					<label><input type="radio" name="pgfw_ai_chat[audience]" value="logged_in" <?php checked( $pgfw_ai_chat['audience'], 'logged_in' ); ?>> <?php esc_html_e( 'Logged-in users only', 'pdf-generator-for-wp' ); ?></label>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-chat-limit"><?php esc_html_e( 'Visitor limit', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="0" id="pgfw-ai-chat-limit" name="pgfw_ai_chat[visitor_limit]" value="<?php echo esc_attr( $pgfw_ai_chat['visitor_limit'] ); ?>" style="width:80px;"> <?php esc_html_e( 'questions per visitor per hour (0 = no limit)', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="pgfw-ai-chat-sources"><?php esc_html_e( 'Passages per answer', 'pdf-generator-for-wp' ); ?></label></th>
+				<td><input type="number" min="1" max="8" id="pgfw-ai-chat-sources" name="pgfw_ai_chat[sources]" value="<?php echo esc_attr( $pgfw_ai_chat['sources'] ); ?>" style="width:80px;"> <?php esc_html_e( 'More passages give fuller answers but use more tokens.', 'pdf-generator-for-wp' ); ?></td>
+			</tr>
+		</table>
 		<h3><?php esc_html_e( 'Privacy and cache', 'pdf-generator-for-wp' ); ?></h3>
 		<table class="form-table" role="presentation">
 			<tr>

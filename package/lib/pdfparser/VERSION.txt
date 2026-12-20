@@ -1,0 +1,1 @@
+smalot/pdfparser v2.15.0 (LGPL-3.0) - src/ copied unchanged from the release.

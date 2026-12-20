@@ -123,6 +123,8 @@ class PGFW_AI_Admin {
 		PGFW_AI_Alt_Text::save( $alt );
 		$translate = isset( $_POST['pgfw_ai_translate'] ) && is_array( $_POST['pgfw_ai_translate'] ) ? wp_unslash( $_POST['pgfw_ai_translate'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Translate::sanitize().
 		PGFW_AI_Translate::save( $translate );
+		$chat = isset( $_POST['pgfw_ai_chat'] ) && is_array( $_POST['pgfw_ai_chat'] ) ? wp_unslash( $_POST['pgfw_ai_chat'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized in PGFW_AI_Chat::sanitize().
+		PGFW_AI_Chat::save( $chat );
 		$notice   = array( true, __( 'AI settings saved.', 'pdf-generator-for-wp' ) );
 
 		$key = isset( $raw['api_key'] ) ? trim( sanitize_text_field( (string) $raw['api_key'] ) ) : '';
