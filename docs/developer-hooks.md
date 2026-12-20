@@ -320,3 +320,17 @@ The PDF of a flipbook (`_fb_pdf_url`) or a PDF in the Media Library is read once
 - `pgfw_chat_allowed` (filter): `true|WP_Error` whether the visitor may ask `($allowed, $id)`.
 - `pgfw_chat_answer` (filter): the answer `($result, $id, $question)`.
 - `pgfw_ai_prompt_chat` (filter) / `pdf-generator-for-wp/prompts/chat.txt` in the theme: the prompt.
+
+## Table of contents, bookmarks, page numbers, page break / hide (1.7.0)
+
+Settings: **Body** › Table of contents / title / headings / Bookmarks. **Footer** › Page number text (`{PAGE_NUM}`, `{PAGE_COUNT}`) and placement.
+
+- Shortcodes and blocks: `[pgfw_pagebreak]` / "PDF Page Break", `[pgfw_toc]` / "PDF Table of Contents" (places the TOC), `[pgfw_hide]…[/pgfw_hide]` / "Hide in PDF" (`in="web"`: shown only in the PDF).
+- Dompdf: a pre-render finds each heading's page for the TOC; bookmarks are appended after output (`PGFW_PDF_Outline`, incremental update; skipped for password-protected PDFs). mPDF: native `<tocpagebreak>` and `h2bookmarks`.
+- `pgfw_engine_output` (filter): finished PDF bytes from the Dompdf engine `($pdf, $engine)`.
+- `pgfw_layout_settings` (filter): settings.
+- `pgfw_layout_applies` (filter): whether the automatic TOC/bookmarks apply `($applies, $context, $engine)`. Default: post and bulk PDFs.
+- `pgfw_is_pdf_context` (filter): whether shortcodes render for a PDF `($is_pdf, $context)`.
+- `pgfw_toc_headings` (filter): headings listed `($listed, $headings)`.
+- `pgfw_toc_html` (filter): TOC markup (keep the `{{PGFW_TOC_PAGE:id}}` tokens).
+- `pgfw_pdf_bookmarks` (filter): bookmarks `[title, level, page, y]`.

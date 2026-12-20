@@ -175,7 +175,14 @@ class PGFW_Engine_Dompdf extends PGFW_Engine_Base {
 	 * @return string
 	 */
 	public function output() {
-		return (string) $this->dompdf->output();
+		/**
+		 * Filter the finished PDF bytes (e.g. to add bookmarks).
+		 *
+		 * @since 1.7.0
+		 * @param string                $pdf    PDF bytes.
+		 * @param PGFW_Engine_Interface $engine Engine.
+		 */
+		return (string) apply_filters( 'pgfw_engine_output', (string) $this->dompdf->output(), $this );
 	}
 
 	/**

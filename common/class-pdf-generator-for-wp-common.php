@@ -400,7 +400,9 @@ class Pdf_Generator_For_Wp_Common {
 		wps_pgfw_apply_pdf_security( $pdf_engine, $post_id );
 		wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $document_name . '.pdf' );
 		if ( 'yes' == $pgfw_general_pdf_show_pageno ) {
-			if ( ! empty( $pgfw_pageno_position_left ) && ! empty( $pgfw_pageno_position_top ) ) {
+			if ( class_exists( 'PGFW_Layout' ) ) {
+				PGFW_Layout::page_numbers( $pdf_engine, (int) $pgfw_pageno_position_left, (int) $pgfw_pageno_position_top );
+			} elseif ( ! empty( $pgfw_pageno_position_left ) && ! empty( $pgfw_pageno_position_top ) ) {
 				$pdf_engine->add_page_text( $pgfw_pageno_position_left, $pgfw_pageno_position_top, '{PAGE_NUM}/{PAGE_COUNT}', 'times', 8, array( 0, 0, 0 ) );
 			} else {
 				$pdf_engine->add_page_text( 100, 100, '{PAGE_NUM}/{PAGE_COUNT}', 'times', 8, array( 0, 0, 0 ) );
