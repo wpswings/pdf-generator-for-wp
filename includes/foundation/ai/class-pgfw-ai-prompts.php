@@ -75,6 +75,19 @@ class PGFW_AI_Prompts {
 	}
 
 	/**
+	 * Plain text of a post for a prompt: blocks rendered, shortcodes and tags removed, cut at $max characters.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param int     $max  Maximum characters.
+	 * @return string
+	 */
+	public static function post_text( $post, $max = 12000 ) {
+		$text = do_blocks( strip_shortcodes( (string) $post->post_content ) );
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+		return mb_strlen( $text ) > $max ? mb_substr( $text, 0, $max ) . ' […]' : $text;
+	}
+
+	/**
 	 * Replace {{name}} placeholders; unknown ones become empty.
 	 *
 	 * @param string $text Text.

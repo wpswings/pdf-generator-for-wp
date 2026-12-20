@@ -197,6 +197,10 @@ The monthly token limit applies to every call: when it is reached, calls return 
 
 **AI Summary PDF:** the button posts to `POST /wp-json/pgfw/v2/ai/summary` with `{"post_id": 42}`. The answer is `{"status":"ready","url":…}` or `{"status":"pending","retry_after":3}` (poll again). Use `[pgfw_ai_summary id="42" label="Quick read"]` to place the button. Hooks: `pgfw_ai_summary_allowed`, `pgfw_ai_summary_content`, `pgfw_ai_summary_data`, `pgfw_ai_summary_html`, and the action `pgfw_ai_summary_generated( $file_id, $post, $summary )`. To change the template, copy `includes/foundation/ai/templates/summary.php` to `{theme}/pdf-generator-for-wp/ai/summary.php`.
 
+**AI Cover Page:** the cover is stored in the `_pgfw_ai_cover` post meta (`title`, `subtitle`, `blurb`). It is added to single-post PDFs through `pgfw_document_html` and replaces the classic cover for that post. Use `pgfw_ai_cover_html( $html, $post, $cover )` to change it, or copy `templates/cover.php` to `{theme}/pdf-generator-for-wp/ai/cover.php`.
+
+**AI Catalog Copy:** the copy is stored in the `_pgfw_ai_catalog_copy` product meta (`text`, `hash`, `manual`). It is used through `pgfw_catalog_product` and changes the catalog cache key. Run it for all products from PHP with `PGFW_AI_Catalog_Copy::start()`.
+
 **Usage log:** every request is stored in the `{prefix}pgfw_ai_log` table. Pass `object_type` / `object_id` in a request to link it to a post. The **AI usage** tab shows the totals.
 
 ---

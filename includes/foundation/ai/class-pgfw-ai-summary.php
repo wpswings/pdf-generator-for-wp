@@ -383,12 +383,7 @@ class PGFW_AI_Summary {
 	 * @return string
 	 */
 	public static function content( $post ) {
-		$text = do_blocks( strip_shortcodes( (string) $post->post_content ) );
-		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
-		$max  = self::settings()['max_chars'];
-		if ( mb_strlen( $text ) > $max ) {
-			$text = mb_substr( $text, 0, $max ) . ' […]';
-		}
+		$text = PGFW_AI_Prompts::post_text( $post, self::settings()['max_chars'] );
 
 		/**
 		 * Filter the text sent to the AI for a summary.
