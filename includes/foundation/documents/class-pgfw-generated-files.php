@@ -151,6 +151,43 @@ class PGFW_Generated_Files {
 	}
 
 	/**
+	 * Rows matching filters, newest first.
+	 *
+	 * @param array $args object_type, object_id, owner_id, document_id, per_page (1-100, default 20), page (default 1).
+	 * @return array array( rows => array[], total => int ).
+	 */
+	public static function query( array $args = array() ) {
+		global $wpdb;
+		self::maybe_install();
+		$table  = self::table();
+		$where  = array( '1=1' );
+		$values = array();
+		$columns = array(
+			'object_type' => '%s',
+			'object_id'   => '%d',
+			'owner_id'    => '%d',
+			'document_id' => '%d',
+		);
+		foreach ( $columns as $column => $format ) {
+			if ( isset( $args[ $column ] ) && '' !== $args[ $column ] && null !== $args[ $column ] ) {
+				$where[]  = "{$column} = {$format}";
+				$values[] = '%s' === $format ? sanitize_key( $args[ $column ] ) : (int) $args[ $column ];
+			}
+		}
+		$per_page = isset( $args['per_page'] ) ? min( 100, max( 1, (int) $args['per_page'] ) ) : 20;
+		$page     = isset( $args['page'] ) ? max( 1, (int) $args['page'] ) : 1;
+		$sql      = implode( ' AND ', $where );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+		$total = (int) $wpdb->get_var( $values ? $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$sql}", $values ) : "SELECT COUNT(*) FROM {$table} WHERE {$sql}" );
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE {$sql} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( $values, array( $per_page, ( $page - 1 ) * $per_page ) ) ), ARRAY_A );
+		// phpcs:enable
+		return array(
+			'rows'  => $rows,
+			'total' => $total,
+		);
+	}
+
+	/**
 	 * Delete a row and, optionally, its file.
 	 *
 	 * @param int  $id          Row ID.
