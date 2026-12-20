@@ -108,7 +108,26 @@ class PGFW_Engine_Dompdf extends PGFW_Engine_Base {
 	 * @return void
 	 */
 	public function render() {
+		$context = class_exists( 'PGFW_Events' ) ? PGFW_Events::context() : array();
+
+		/**
+		 * Fires just before a document is rendered to PDF.
+		 *
+		 * @since 1.7.0
+		 * @param PGFW_Engine_Interface $engine  Engine (get_native() gives the library object).
+		 * @param array                 $context source, object_id, mode ... (may be empty).
+		 */
+		do_action( 'pgfw_before_render', $this, $context );
 		$this->dompdf->render();
+
+		/**
+		 * Fires right after a document is rendered, before it is saved or sent.
+		 *
+		 * @since 1.7.0
+		 * @param PGFW_Engine_Interface $engine  Engine.
+		 * @param array                 $context Context.
+		 */
+		do_action( 'pgfw_after_render', $this, $context );
 	}
 
 	/**

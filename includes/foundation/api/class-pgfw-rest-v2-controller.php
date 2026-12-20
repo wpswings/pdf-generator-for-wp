@@ -427,8 +427,7 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 	 * @return string
 	 */
 	public static function download_name( array $row ) {
-		$name = basename( (string) $row['path'] );
-		return sanitize_file_name( (string) preg_replace( '/-[a-z0-9]{12}\.pdf$/', '.pdf', $name ) );
+		return PGFW_Pdf_Service::download_name( $row['path'] );
 	}
 
 	/**
