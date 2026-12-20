@@ -240,7 +240,8 @@ class PGFW_AI_Client {
 	 * Run one completion.
 	 *
 	 * Request keys: system, prompt (required), max_tokens (defaults to the setting),
-	 * json (ask for a JSON object), feature (key for logs: summary, translate…).
+	 * json (ask for a JSON object), feature (key for logs: summary, translate…),
+	 * images (list of [ mime, data ] with base64 data, for vision models), cache, object_type, object_id.
 	 *
 	 * @param array $request Request.
 	 * @return array|WP_Error [ text, model, provider, input_tokens, output_tokens, stop ].
@@ -256,6 +257,7 @@ class PGFW_AI_Client {
 				'json'        => false,
 				'feature'     => 'general',
 				'cache'       => true,
+				'images'      => array(),
 				'object_type' => '',
 				'object_id'   => 0,
 			)
@@ -301,7 +303,7 @@ class PGFW_AI_Client {
 
 		$remaining = self::remaining();
 		if ( null !== $remaining ) {
-			$needed = self::estimate_tokens( $request['system'] . $request['prompt'] );
+			$needed = self::estimate_tokens( $request['system'] . $request['prompt'] ) + 1500 * count( (array) $request['images'] );
 			if ( $remaining - $needed < 256 ) {
 				$error = new WP_Error( 'pgfw_ai_cap_reached', __( 'The monthly AI token limit has been reached. Raise it in PDF Generator → AI or wait until next month.', 'pdf-generator-for-wp' ) );
 				/** This action is documented in includes/foundation/ai/class-pgfw-ai-client.php */
@@ -422,7 +424,11 @@ class PGFW_AI_Client {
 	 * @return string
 	 */
 	public static function cache_key( array $request, $provider, $model ) {
-		$parts = array( (int) get_option( self::CACHE_GEN, 1 ), $provider, $model, $request['system'], $request['prompt'], (int) ! empty( $request['json'] ) );
+		$images = array();
+		foreach ( isset( $request['images'] ) ? (array) $request['images'] : array() as $image ) {
+			$images[] = md5( isset( $image['data'] ) ? (string) $image['data'] : '' );
+		}
+		$parts = array( (int) get_option( self::CACHE_GEN, 1 ), $provider, $model, $request['system'], $request['prompt'], (int) ! empty( $request['json'] ), $images );
 		return 'pgfw_ai_' . substr( hash( 'sha256', (string) wp_json_encode( $parts ) ), 0, 40 );
 	}
 
@@ -469,6 +475,15 @@ class PGFW_AI_Client {
 		}
 		$max     = (int) $request['max_tokens'];
 		$headers = array( 'Content-Type' => 'application/json' );
+		$images  = array();
+		foreach ( isset( $request['images'] ) ? (array) $request['images'] : array() as $image ) {
+			if ( isset( $image['mime'], $image['data'] ) && in_array( $image['mime'], array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ), true ) ) {
+				$images[] = array(
+					'mime' => (string) $image['mime'],
+					'data' => (string) $image['data'],
+				);
+			}
+		}
 		switch ( $provider ) {
 			case 'anthropic':
 				$url                          = 'https://api.anthropic.com/v1/messages';
@@ -484,6 +499,24 @@ class PGFW_AI_Client {
 						),
 					),
 				);
+				if ( $images ) {
+					$content = array();
+					foreach ( $images as $image ) {
+						$content[] = array(
+							'type'   => 'image',
+							'source' => array(
+								'type'       => 'base64',
+								'media_type' => $image['mime'],
+								'data'       => $image['data'],
+							),
+						);
+					}
+					$content[]                       = array(
+						'type' => 'text',
+						'text' => $request['prompt'],
+					);
+					$body['messages'][0]['content'] = $content;
+				}
 				if ( '' !== $request['system'] ) {
 					$body['system'] = $request['system'];
 				}
@@ -495,7 +528,20 @@ class PGFW_AI_Client {
 					'contents'         => array(
 						array(
 							'role'  => 'user',
-							'parts' => array( array( 'text' => $request['prompt'] ) ),
+							'parts' => array_merge(
+								array_map(
+									function ( $image ) {
+										return array(
+											'inlineData' => array(
+												'mimeType' => $image['mime'],
+												'data'     => $image['data'],
+											),
+										);
+									},
+									$images
+								),
+								array( array( 'text' => $request['prompt'] ) )
+							),
 						),
 					),
 					'generationConfig' => array( 'maxOutputTokens' => $max ),
@@ -519,9 +565,24 @@ class PGFW_AI_Client {
 						'content' => $request['system'],
 					);
 				}
+				$user_content = $request['prompt'];
+				if ( $images ) {
+					$user_content = array(
+						array(
+							'type' => 'text',
+							'text' => $request['prompt'],
+						),
+					);
+					foreach ( $images as $image ) {
+						$user_content[] = array(
+							'type'      => 'image_url',
+							'image_url' => array( 'url' => 'data:' . $image['mime'] . ';base64,' . $image['data'] ),
+						);
+					}
+				}
 				$messages[] = array(
 					'role'    => 'user',
-					'content' => $request['prompt'],
+					'content' => $user_content,
 				);
 				$body       = array(
 					'model'    => $model,
