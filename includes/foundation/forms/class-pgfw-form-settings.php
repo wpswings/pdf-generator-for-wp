@@ -34,6 +34,7 @@ class PGFW_Form_Settings {
 			'filename'       => '{{form.title}}-{{form.entry_id}}',
 			'attach'         => true,
 			'retention_days' => 30,
+			'field_map'      => array(),
 		);
 	}
 
@@ -117,6 +118,79 @@ class PGFW_Form_Settings {
 			'filename'       => '' !== $filename ? $filename : $defaults['filename'],
 			'attach'         => ! empty( $raw['attach'] ),
 			'retention_days' => isset( $raw['retention_days'] ) ? min( 3650, absint( $raw['retention_days'] ) ) : $defaults['retention_days'],
+			'field_map'      => isset( $raw['field_map'] ) && is_array( $raw['field_map'] ) ? self::sanitize_map( $raw['field_map'] ) : array(),
 		);
+	}
+
+	/**
+	 * Sanitize a field map: template field key => form field key (empty values dropped).
+	 *
+	 * @param array $map Raw map.
+	 * @return array
+	 */
+	public static function sanitize_map( array $map ) {
+		$clean = array();
+		foreach ( $map as $from => $to ) {
+			$from = self::sanitize_field_key( $from );
+			$to   = is_scalar( $to ) ? self::sanitize_field_key( $to ) : '';
+			if ( '' !== $from && '' !== $to && $from !== $to ) {
+				$clean[ $from ] = $to;
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Field key as used in smart tags.
+	 *
+	 * @param mixed $key Key.
+	 * @return string
+	 */
+	public static function sanitize_field_key( $key ) {
+		return substr( (string) preg_replace( '/[^A-Za-z0-9_\-\.]/', '', (string) $key ), 0, 100 );
+	}
+
+	/**
+	 * Field keys a template uses ({{form.field.KEY}}, {{form.label.KEY}}, {{form.image.KEY}}), with nearby text.
+	 *
+	 * @param string $html Template HTML.
+	 * @return array key => context text.
+	 */
+	public static function template_keys( $html ) {
+		$keys = array();
+		if ( preg_match_all( '/\{\{\s*form\.(?:field|label|image)\.([a-z0-9_\-\.]+)/i', (string) $html, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) {
+			foreach ( $matches as $match ) {
+				$key = $match[1][0];
+				if ( isset( $keys[ $key ] ) ) {
+					continue;
+				}
+				$start        = max( 0, $match[0][1] - 300 );
+				$before       = (string) preg_replace( '/\{\{[^}]*\}\}/', ' ', substr( (string) $html, $start, $match[0][1] - $start ) );
+				$lines        = array_filter( array_map( 'trim', explode( "\n", (string) preg_replace( '/<[^>]*>|^[^<]*>/', "\n", $before ) ) ), 'strlen' );
+				$text         = $lines ? (string) end( $lines ) : '';
+				$keys[ $key ] = mb_substr( html_entity_decode( (string) preg_replace( '/\s+/u', ' ', $text ), ENT_QUOTES, 'UTF-8' ), -60 );
+			}
+		}
+		return $keys;
+	}
+
+	/**
+	 * Entry with mapped fields added under the template's keys.
+	 *
+	 * @param array $entry Normalised entry.
+	 * @param array $map   Field map.
+	 * @return array
+	 */
+	public static function apply_map( array $entry, array $map ) {
+		if ( empty( $entry['fields'] ) || ! is_array( $entry['fields'] ) ) {
+			return $entry;
+		}
+		foreach ( $map as $from => $to ) {
+			if ( ! isset( $entry['fields'][ $from ] ) && isset( $entry['fields'][ $to ] ) ) {
+				$entry['fields'][ $from ]          = $entry['fields'][ $to ];
+				$entry['fields'][ $from ]['alias'] = $to;
+			}
+		}
+		return $entry;
 	}
 }

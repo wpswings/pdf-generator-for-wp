@@ -102,6 +102,9 @@ class PGFW_Form_PDF {
 		if ( ! isset( $entry['meta']['form_title'] ) ) {
 			$entry['meta']['form_title'] = self::form_title( $adapter, $entry['form_id'] );
 		}
+		if ( ! empty( $settings['field_map'] ) ) {
+			$entry = PGFW_Form_Settings::apply_map( $entry, (array) $settings['field_map'] );
+		}
 		$context = array(
 			'form_entry'   => $entry,
 			'form_adapter' => $adapter,

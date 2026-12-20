@@ -87,6 +87,17 @@ $pgfw_form_templates = PGFW_Form_Admin::get_template_choices();
 								</td>
 							</tr>
 							<tr>
+								<th scope="row"><?php esc_html_e( 'Field mapping', 'pdf-generator-for-wp' ); ?></th>
+								<td>
+									<p class="description" style="margin-bottom:6px;"><?php esc_html_e( 'Connect the template\'s field placeholders to this form\'s fields, so one template works with any form.', 'pdf-generator-for-wp' ); ?></p>
+									<?php
+									if ( class_exists( 'PGFW_AI_Form_Mapper' ) ) {
+										PGFW_AI_Form_Mapper::box( $pgfw_source, $pgfw_form, $pgfw_name );
+									}
+									?>
+								</td>
+							</tr>
+							<tr>
 								<th scope="row"><?php esc_html_e( 'Smart tags', 'pdf-generator-for-wp' ); ?></th>
 								<td>
 									<code>{{form.title}}</code> <code>{{form.date}}</code> <code>{{form.entry_id}}</code> <code>{{form.all_fields}}</code>
