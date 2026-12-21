@@ -266,8 +266,8 @@ class Pdf_Generator_For_Wp_Admin {
 
 			// Localize script with nonces and AJAX URL.
 			wp_localize_script(
-				'wps-pgfw-admin-custom-setting-js',
-				'pgfw_admin_custom_param',
+				'wps-pgfw-pdf-handler',
+				'wpsGfwPdf',
 				array(
 					'fbFetchNonce'  => wp_create_nonce( 'fb_fetch_pdf' ),
 					'fbUploadNonce' => wp_create_nonce( 'ifb_upload_pdf' ),
@@ -277,39 +277,6 @@ class Pdf_Generator_For_Wp_Admin {
 			wp_enqueue_script( 'flipbook-js', plugin_dir_url( __FILE__ ) . 'src/js/flipbook.js', array( 'jquery' ), '1.0.0', true );
 			wp_enqueue_media();
 		}
-		// Enqueue PDF.js library.
-		wp_enqueue_script(
-			'pdfjs-library',
-			'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js',
-			array(),
-			'2.6.347',
-			false
-		);
-
-		// Enqueue jQuery (if not already enqueued).
-		wp_enqueue_script( 'jquery' );
-
-		// Enqueue custom PDF handler script.
-		wp_enqueue_script(
-			'wps-pgfw-pdf-handler',
-			plugin_dir_url( __FILE__ ) . 'src/js/pdf-flipbook.js',
-			array( 'jquery', 'pdfjs-library' ),
-			'1.0.0',
-			true
-		);
-
-		// Localize script with nonces and AJAX URL.
-		wp_localize_script(
-			'wps-pgfw-pdf-handler',
-			'wpsGfwPdf',
-			array(
-				'fbFetchNonce' => wp_create_nonce( 'fb_fetch_pdf' ),
-				'fbUploadNonce' => wp_create_nonce( 'ifb_upload_pdf' ),
-				'fbAjaxUrl' => esc_url( admin_url( 'admin-ajax.php' ) ),
-			)
-		);
-		wp_enqueue_script( 'flipbook-js', plugin_dir_url( __FILE__ ) . 'src/js/flipbook.js', array( 'jquery' ), '1.0.0', true );
-		wp_enqueue_media();
 	}
 
 	/**

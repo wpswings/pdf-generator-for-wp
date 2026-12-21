@@ -569,14 +569,16 @@ function wps_pgfw_upload_pdf() {
 		wp_send_json_error( 'No file provided', 400 );
 	}
 
-	// Sanitize $_FILES array before use.
-	$files = isset( $_FILES['pdf'] ) ? array_map( 'sanitize_file_name', wp_unslash( $_FILES['pdf'] ) ) : array();
-	if ( empty( $files ) ) {
+	// Keep tmp_name intact (sanitize_file_name() would break the path); only the name is user-controlled.
+	$file = $_FILES['pdf']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated below and by wp_handle_upload().
+	if ( ! is_array( $file ) || empty( $file['tmp_name'] ) || ! is_uploaded_file( $file['tmp_name'] ) ) {
 		wp_send_json_error( 'No file provided', 400 );
 	}
+	$file_name = sanitize_file_name( wp_unslash( $file['name'] ) );
 
-	$file = $files;
-	if ( 'pdf' !== strtolower( $type['ext'] ) ) {
+	// Check the real file content, not just the extension.
+	$type = wp_check_filetype_and_ext( $file['tmp_name'], $file_name, array( 'pdf' => 'application/pdf' ) );
+	if ( empty( $type['ext'] ) || 'pdf' !== strtolower( $type['ext'] ) || 'application/pdf' !== $type['type'] ) {
 		wp_send_json_error( 'Only PDF files are allowed', 415 );
 	}
 
@@ -589,11 +591,11 @@ function wps_pgfw_upload_pdf() {
 		'mimes'     => array( 'pdf' => 'application/pdf' ),
 	);
 	$file_arr = array(
-		'name'     => $file['name'],
-		'type'     => $file['type'],
+		'name'     => $file_name,
+		'type'     => 'application/pdf',
 		'tmp_name' => $file['tmp_name'],
-		'error'    => $file['error'],
-		'size'     => $file['size'],
+		'error'    => isset( $file['error'] ) ? (int) $file['error'] : UPLOAD_ERR_NO_FILE,
+		'size'     => isset( $file['size'] ) ? (int) $file['size'] : 0,
 	);
 
 	$movefile = wp_handle_upload( $file_arr, $overrides );

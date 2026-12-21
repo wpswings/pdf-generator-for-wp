@@ -6,7 +6,7 @@ Requires at least: 6.7.0
 Tested up to: 7.1
 WC requires at least: 6.5.0
 WC tested up to: 11.3.0
-Stable tag: 1.6.6
+Stable tag: 1.6.7
 Requires PHP: 7.4
 License: GPLv3 or later 
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -260,6 +260,11 @@ Visit here [**WP Swings Plugin Knowledge Base**](https://support.wpswings.com/wo
 
 == Changelog ==
 
+= 1.6.7 - Released on 21 Dec 2026 =
+* Fix : Security – flipbook page image upload now requires the upload_files capability, accepts only JPG/PNG/WebP images and is no longer available to logged-out users.
+* Fix : Security – flipbook AJAX nonce is now printed only on the flipbook edit screen for users who can upload files.
+* Fix : Flipbook PDF upload failing with "Only PDF files are allowed" for valid PDFs.
+
 = 1.6.6 - Released on 17 Nov 2026 =
 * Enhancement : Security hardening – improved visibility checks for front-end PDF generation, so PDFs are generated only for posts the visitor is allowed to view.
 * New : Compatibility With Latest WP (7.1) and WC (11.3.0)
@@ -507,6 +512,11 @@ Visit here [**WP Swings Plugin Knowledge Base**](https://support.wpswings.com/wo
 
 == Upgrade Notice ==
 
+= 1.6.7 - Released on 21 Dec 2026 =
+* Fix : Security – flipbook page image upload now requires the upload_files capability, accepts only JPG/PNG/WebP images and is no longer available to logged-out users.
+* Fix : Security – flipbook AJAX nonce is now printed only on the flipbook edit screen for users who can upload files.
+* Fix : Flipbook PDF upload failing with "Only PDF files are allowed" for valid PDFs.
+
 = 1.6.6 - Released on 17 Nov 2026 =
 * Enhancement : Security hardening – improved visibility checks for front-end PDF generation, so PDFs are generated only for posts the visitor is allowed to view.
-* New : Compatibility With Latest WP (7.1.4) and WC (11.3.0)
+* New : Compatibility With Latest WP (7.1.4) and WC (11.3.0)

@@ -1088,27 +1088,58 @@ function wps_pgfw_register_flipbook_taxonomy() {
 	}
 }
 add_action( 'wp_ajax_upload_pdf_page_image', 'upload_pdf_page_image' );
-add_action( 'wp_ajax_nopriv_upload_pdf_page_image', 'upload_pdf_page_image' );
 /**
  * Handle PDF page image upload via AJAX.
+ *
+ * Only users who can upload files may use it, and only raster images
+ * (jpg/png/webp) are accepted, stored under a server-generated name.
  */
 function upload_pdf_page_image() { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- public name kept for back-compat.
 	$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 	if ( ! wp_verify_nonce( $nonce, 'fb_fetch_pdf' ) ) {
-		status_header( 403 );
-		echo 'Invalid nonce';
-		exit;
+		wp_send_json_error( array( 'message' => 'Invalid nonce' ), 403 );
 	}
-	if ( empty( $_FILES['file'] ) ) {
-		wp_send_json_error( array( 'message' => 'No file uploaded' ) );
+	if ( ! current_user_can( 'upload_files' ) ) {
+		wp_send_json_error( array( 'message' => 'Permission denied' ), 403 );
 	}
+	if ( empty( $_FILES['file'] ) || ! is_array( $_FILES['file'] ) || empty( $_FILES['file']['tmp_name'] ) ) {
+		wp_send_json_error( array( 'message' => 'No file uploaded' ), 400 );
+	}
+
+	$allowed_mimes = array(
+		'jpg|jpeg|jpe' => 'image/jpeg',
+		'png'          => 'image/png',
+		'webp'         => 'image/webp',
+	);
+
+	$file     = $_FILES['file']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated below and by wp_handle_upload().
+	$tmp_name = $file['tmp_name'];
+	$name     = isset( $file['name'] ) ? sanitize_file_name( $file['name'] ) : '';
+
+	// Verify the real content is an allowed image, not just the extension.
+	$check = wp_check_filetype_and_ext( $tmp_name, $name, $allowed_mimes );
+	if ( empty( $check['ext'] ) || empty( $check['type'] ) || ! in_array( $check['type'], $allowed_mimes, true ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid file type' ), 400 );
+	}
+	$image_info = @getimagesize( $tmp_name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	if ( false === $image_info || empty( $image_info['mime'] ) || ! in_array( $image_info['mime'], $allowed_mimes, true ) ) {
+		wp_send_json_error( array( 'message' => 'Invalid image' ), 400 );
+	}
+
+	// Never keep the client-supplied file name.
+	$file['name'] = 'pgfw-flipbook-page-' . wp_generate_password( 12, false, false ) . '.' . $check['ext'];
 
 	require_once ABSPATH . 'wp-admin/includes/file.php';
-	// wp_handle_upload() validates the upload (type, size, is_uploaded_file) before moving it.
-	$movefile = wp_handle_upload( $_FILES['file'], array( 'test_form' => false ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+	$movefile = wp_handle_upload(
+		$file,
+		array(
+			'test_form' => false,
+			'mimes'     => $allowed_mimes,
+		)
+	);
 
 	if ( $movefile && ! isset( $movefile['error'] ) ) {
-		wp_send_json_success( array( 'url' => $movefile['url'] ) );
+		wp_send_json_success( array( 'url' => esc_url_raw( $movefile['url'] ) ) );
 	} else {
 		wp_send_json_error( array( 'message' => $movefile['error'] ?? 'Upload failed' ) );
 	}
