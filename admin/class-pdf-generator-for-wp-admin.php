@@ -167,6 +167,7 @@ class Pdf_Generator_For_Wp_Admin {
 						'data'    => $this->pgfw_admin_pdf_builder_data(),
 						'i18n'    => array(
 							'saved'        => __( 'Layout saved.', 'pdf-generator-for-wp' ),
+							'form_name'    => __( 'Name of the form document:', 'pdf-generator-for-wp' ),
 							'save_error'   => __( 'Could not save the layout. Please try again.', 'pdf-generator-for-wp' ),
 							'confirm_delete' => __( 'Remove this block?', 'pdf-generator-for-wp' ),
 							'upload_image' => __( 'Choose Image', 'pdf-generator-for-wp' ),
@@ -4507,8 +4508,22 @@ endif;
 			);
 		}
 
+		// Form documents: templates for PDFs made from form entries (key form_{document ID}; form_new adds one).
+		$pgfw_form_documents = array();
+		if ( class_exists( 'PGFW_Form_PDF' ) && class_exists( 'PGFW_Document_CPT' ) ) {
+			$pgfw_form_documents['form_new'] = __( 'New form document…', 'pdf-generator-for-wp' );
+			foreach ( PGFW_Document_CPT::get_by_type( 'form' ) as $pgfw_document_post ) {
+				$pgfw_document = PGFW_Form_PDF::get_document( (string) $pgfw_document_post->ID );
+				if ( $pgfw_document ) {
+					$pgfw_form_documents[ 'form_' . $pgfw_document_post->ID ]     = $pgfw_document_post->post_title;
+					$pgfw_normalized_layouts[ 'form_' . $pgfw_document_post->ID ] = PGFW_Builder_Schema::to_v1( $pgfw_document );
+				}
+			}
+		}
+
 		return array(
 			'enable'      => $pgfw_builder_enable,
+			'form_documents' => $pgfw_form_documents,
 			'layouts'     => $pgfw_normalized_layouts,
 			'post_types'  => $pgfw_post_types,
 			'meta_fields' => $pgfw_meta_fields_by_type,
@@ -5420,7 +5435,8 @@ endif;
 		$pgfw_post_type = isset( $_POST['post_type'] ) ? sanitize_key( wp_unslash( $_POST['post_type'] ) ) : '';
 		$pgfw_enable    = isset( $_POST['enable'] ) && 'yes' === $_POST['enable'] ? 'yes' : 'no'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 
-		if ( '' === $pgfw_post_type || ! array_key_exists( $pgfw_post_type, $this->pgfw_builder_supported_post_types() ) ) {
+		$pgfw_is_form = class_exists( 'PGFW_Form_PDF' ) && preg_match( '/^form_(new|\d+)$/', $pgfw_post_type );
+		if ( ! $pgfw_is_form && ( '' === $pgfw_post_type || ! array_key_exists( $pgfw_post_type, $this->pgfw_builder_supported_post_types() ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid post type.', 'pdf-generator-for-wp' ) ) );
 		}
 
@@ -5461,6 +5477,28 @@ endif;
 			'font_size' => isset( $pgfw_watermark_raw['font_size'] ) ? max( 10, (int) $pgfw_watermark_raw['font_size'] ) : 60,
 		);
 
+		if ( $pgfw_is_form ) {
+			$pgfw_id = $this->pgfw_save_form_document(
+				(int) substr( $pgfw_post_type, 5 ),
+				isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '',
+				array(
+					'pages'            => $pgfw_pages,
+					'background_color' => $pgfw_bg_color ? $pgfw_bg_color : '',
+					'watermark'        => $pgfw_watermark,
+				)
+			);
+			if ( is_wp_error( $pgfw_id ) ) {
+				wp_send_json_error( array( 'message' => $pgfw_id->get_error_message() ) );
+			}
+			wp_send_json_success(
+				array(
+					'message'     => __( 'Form document saved. Choose it under Forms as the PDF template.', 'pdf-generator-for-wp' ),
+					'document_id' => $pgfw_id,
+					'title'       => get_the_title( $pgfw_id ),
+				)
+			);
+		}
+
 		$pgfw_builder_settings = get_option( 'pgfw_pdf_builder_settings', array() );
 		if ( ! isset( $pgfw_builder_settings['layouts'] ) || ! is_array( $pgfw_builder_settings['layouts'] ) ) {
 			$pgfw_builder_settings['layouts'] = array();
@@ -5475,5 +5513,30 @@ endif;
 		update_option( 'pgfw_pdf_builder_settings', $pgfw_builder_settings );
 
 		wp_send_json_success( array( 'message' => __( 'Layout saved.', 'pdf-generator-for-wp' ) ) );
+	}
+
+	/**
+	 * Save a Builder layout as a form document.
+	 *
+	 * @since 1.7.0
+	 * @param int    $document_id Document to update, 0 to create one.
+	 * @param string $title       Title of a new document.
+	 * @param array  $layout      Sanitized layout.
+	 * @return int|WP_Error Document ID.
+	 */
+	private function pgfw_save_form_document( $document_id, $title, array $layout ) {
+		$size     = function_exists( 'wps_pgfw_get_pdf_page_size_px' ) ? wps_pgfw_get_pdf_page_size_px() : array();
+		$document = PGFW_Builder_Schema::from_v1( $layout, $size );
+		$json     = wp_slash( wp_json_encode( $document ) );
+		if ( ! $document_id ) {
+			$title = '' !== $title ? $title : __( 'Form document', 'pdf-generator-for-wp' );
+			return PGFW_Document_CPT::create( $title, 'form', array( 'template' => $json ) );
+		}
+		$post = get_post( $document_id );
+		if ( ! $post || PGFW_Document_CPT::POST_TYPE !== $post->post_type || 'form' !== get_post_meta( $document_id, PGFW_Document_CPT::META_TYPE, true ) ) {
+			return new WP_Error( 'pgfw_document_missing', __( 'This form document no longer exists.', 'pdf-generator-for-wp' ) );
+		}
+		update_post_meta( $document_id, PGFW_Document_CPT::META_TEMPLATE, $json );
+		return $document_id;
 	}
 }
