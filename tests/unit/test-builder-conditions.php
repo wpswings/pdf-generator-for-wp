@@ -221,4 +221,85 @@ class Test_PGFW_Builder_Conditions extends WP_UnitTestCase {
 		$schema = PGFW_Builder_Schema::json_schema();
 		$this->assertArrayHasKey( 'conditions', $schema['$defs']['block']['properties'] );
 	}
+
+	/**
+	 * Rules, text, fields and signatures read the form entry (#236).
+	 */
+	public function test_builder_render_uses_form_entry() {
+		require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-builder-render.php';
+		$png   = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+		$entry = array(
+			'source'   => 'cf7',
+			'form_id'  => '7',
+			'entry_id' => '1',
+			'date'     => '2026-12-22 10:00:00',
+			'user_id'  => 0,
+			'meta'     => array(),
+			'fields'   => array(
+				'your-name' => array(
+					'label' => 'Name',
+					'type'  => 'text',
+					'value' => 'Tester',
+				),
+				'signature' => array(
+					'label' => 'Signature',
+					'type'  => 'signature',
+					'value' => $png,
+				),
+			),
+		);
+		$block = function ( $content, $action = '' ) {
+			return array(
+				'type'       => 'text',
+				'source'     => 'static',
+				'content'    => $content,
+				'conditions' => $action ? array(
+					'action' => $action,
+					'rules'  => array( $this->rule( 'form.field.your-name', 'is', 'Tester' ) ),
+				) : array(),
+			);
+		};
+		$layout = array(
+			'pages' => array(
+				array(
+					'blocks' => array(
+						$block( 'SHOWIF', 'show' ),
+						$block( 'HIDEIF', 'hide' ),
+						$block( 'Hello {{form.field.your-name}}' ),
+						array(
+							'type'     => 'signature',
+							'source'   => 'field',
+							'meta_key' => 'form.field.signature', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+						),
+						array(
+							'type'       => 'field',
+							'field_type' => 'text',
+							'content'    => '{{form.field.your-name}}',
+						),
+						array(
+							'type'   => 'text',
+							'source' => 'post_title',
+						),
+					),
+				),
+			),
+		);
+		$html = pgfw_builder_render_pages(
+			$layout,
+			array(
+				'form_entry' => $entry,
+				'post'       => null,
+			)
+		);
+		$this->assertStringContainsString( 'SHOWIF', $html );
+		$this->assertStringNotContainsString( 'HIDEIF', $html );
+		$this->assertStringContainsString( 'Hello Tester', $html );
+		$this->assertStringContainsString( 'src="' . $png . '"', $html );
+		$this->assertSame( 2, substr_count( $html, 'Tester' ), 'text and field block' );
+
+		$entry['fields']['your-name']['value'] = 'Other';
+		$html = pgfw_builder_render_pages( $layout, array( 'form_entry' => $entry ) );
+		$this->assertStringNotContainsString( 'SHOWIF', $html );
+		$this->assertStringContainsString( 'HIDEIF', $html );
+	}
 }

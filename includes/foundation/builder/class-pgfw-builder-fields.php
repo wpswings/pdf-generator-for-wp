@@ -84,9 +84,10 @@ class PGFW_Builder_Fields {
 	 *
 	 * @param array   $block Block (v1).
 	 * @param WP_Post $post  Post.
+	 * @param array   $context Smart tag context, e.g. form_entry (default: the post).
 	 * @return string Data URL, URL or ''.
 	 */
-	public static function signature_source( array $block, $post ) {
+	public static function signature_source( array $block, $post, array $context = array() ) {
 		if ( isset( $block['source'] ) && 'field' === $block['source'] ) {
 			$ref = isset( $block['meta_key'] ) ? trim( (string) $block['meta_key'] ) : '';
 			if ( '' === $ref ) {
@@ -95,7 +96,7 @@ class PGFW_Builder_Fields {
 			if ( false === strpos( $ref, ':' ) && false === strpos( $ref, '.' ) ) {
 				$ref = 'meta:' . $ref;
 			}
-			$value = class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::field_value( $ref, array( 'post' => $post ) ) : '';
+			$value = class_exists( 'PGFW_Builder_Conditions' ) ? PGFW_Builder_Conditions::field_value( $ref, $context ? $context : array( 'post' => $post ) ) : '';
 			if ( ctype_digit( $value ) ) {
 				$value = (string) wp_get_attachment_url( (int) $value );
 			}
@@ -120,15 +121,16 @@ class PGFW_Builder_Fields {
 	 * @param array   $block     Block.
 	 * @param WP_Post $post      Post.
 	 * @param string  $box_style Position/box CSS.
+	 * @param array   $context Smart tag context, e.g. form_entry (default: the post).
 	 * @return string
 	 */
-	public static function render_signature( array $block, $post, $box_style ) {
+	public static function render_signature( array $block, $post, $box_style, array $context = array() ) {
 		$h       = isset( $block['height'] ) ? max( 1, (int) $block['height'] ) : 80;
 		$label   = isset( $block['label'] ) ? trim( (string) $block['label'] ) : '';
 		$color   = ! empty( $block['color'] ) && sanitize_hex_color( $block['color'] ) ? sanitize_hex_color( $block['color'] ) : '#333333';
 		$caption = '' !== $label ? 14 : 0;
 		$img_h   = max( 1, $h - $caption - 2 );
-		$src     = self::signature_source( $block, $post );
+		$src     = self::signature_source( $block, $post, $context );
 
 		$img = '' !== $src ? sprintf( '<img src="%1$s" alt="" style="max-width:100%%;max-height:%2$dpx;" />', esc_attr( $src ), $img_h ) : '';
 
@@ -149,9 +151,10 @@ class PGFW_Builder_Fields {
 	 * @param WP_Post $post       Post.
 	 * @param string  $text_style Position + font CSS.
 	 * @param bool    $acroform   Emit real form fields.
+	 * @param array   $context Smart tag context, e.g. form_entry (default: the post).
 	 * @return string
 	 */
-	public static function render_field( array $block, $post, $text_style, $acroform ) {
+	public static function render_field( array $block, $post, $text_style, $acroform, array $context = array() ) {
 		$types   = self::field_types();
 		$type    = isset( $block['field_type'] ) && isset( $types[ $block['field_type'] ] ) ? $block['field_type'] : 'text';
 		$name    = self::sanitize_field_name( isset( $block['field_name'] ) ? $block['field_name'] : '', 'field_' . self::sanitize_field_name( isset( $block['id'] ) ? $block['id'] : uniqid() ) );
@@ -159,7 +162,7 @@ class PGFW_Builder_Fields {
 		$options = array_values( array_filter( array_map( 'trim', explode( ',', isset( $block['options'] ) ? (string) $block['options'] : '' ) ), 'strlen' ) );
 		$value   = isset( $block['content'] ) ? (string) $block['content'] : '';
 		if ( '' !== $value && class_exists( 'PGFW_Smart_Tags' ) ) {
-			$value = html_entity_decode( wp_strip_all_tags( PGFW_Smart_Tags::parse( $value, array( 'post' => $post ) ) ), ENT_QUOTES, 'UTF-8' );
+			$value = html_entity_decode( wp_strip_all_tags( PGFW_Smart_Tags::parse( $value, $context ? $context : array( 'post' => $post ) ) ), ENT_QUOTES, 'UTF-8' );
 		}
 		$checked = in_array( strtolower( trim( $value ) ), array( '1', 'yes', 'true', 'on', 'checked' ), true );
 		$h       = isset( $block['height'] ) ? max( 1, (int) $block['height'] ) : 30;
