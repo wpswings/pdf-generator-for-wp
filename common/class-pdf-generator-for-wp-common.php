@@ -163,6 +163,13 @@ class Pdf_Generator_For_Wp_Common {
 		if ( ! $this->pgfw_current_user_can_access_post( $post_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to access this document.', 'pdf-generator-for-wp' ), '', array( 'response' => 403 ) );
 		}
+		// Same rules as the "Download PDF" button: member access, then the lead gate.
+		if ( class_exists( 'PGFW_Access' ) && ! PGFW_Access::can( $post_id ) ) {
+			PGFW_Access::deny( $post_id );
+		}
+		if ( class_exists( 'PGFW_Lead_Gate' ) && PGFW_Lead_Gate::required( 'download_button', $post_id ) ) {
+			wp_die( esc_html__( 'Please leave your details first to get this PDF.', 'pdf-generator-for-wp' ), '', array( 'response' => 403 ) );
+		}
 		if ( 'use_account_email' === $email ) {
 			$current_user = wp_get_current_user();
 			$email        = $current_user->user_email;
