@@ -122,6 +122,36 @@ class Test_PGFW_Layout extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The dynamic watermark stays on every page when a table of contents is added (#238).
+	 */
+	public function test_toc_keeps_watermark() {
+		$this->settings( array( 'pgfw_toc_enable' => 'yes' ) );
+		PGFW_Secure_Settings::set(
+			array(
+				'watermark_enabled' => true,
+				'watermark_text'    => 'WMARK',
+				'watermark_angle'   => 0,
+			)
+		);
+		PGFW_Events::push( array( 'source' => 'post' ) );
+		PGFW_Watermark::begin( 'signed_link' );
+		$engine = new PGFW_Engine_Dompdf();
+		$engine->load_html( $this->doc() );
+		$engine->set_paper( 'A4' );
+		$engine->render();
+		$pdf = $engine->output();
+		PGFW_Watermark::end();
+		delete_option( PGFW_Secure_Settings::OPTION );
+
+		$pages = array_filter( array_map( 'trim', explode( "\f", $this->text( $pdf ) ) ) );
+		$this->assertGreaterThan( 2, count( $pages ) );
+		$this->assertStringContainsString( 'Contents', $pages[0] );
+		foreach ( $pages as $i => $page ) {
+			$this->assertStringContainsString( 'WMARK', $page, 'page ' . ( $i + 1 ) );
+		}
+	}
+
+	/**
 	 * Off by default; only post/bulk PDFs get the automatic TOC; [pgfw_toc] places it anywhere.
 	 */
 	public function test_scope_and_placeholder() {
