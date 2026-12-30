@@ -222,15 +222,15 @@ class Pdf_Generator_For_Wp_Common {
 			);
 		}
 		if ( 'preview' === $pgfw_generate_mode ) {
-			require_once $template;
+			$pgfw_renderer = pgfw_get_template_renderer( $template );
 		} elseif ( 'page' === get_post_type( $post_id ) ) {
 				$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_page_template . '.php';
 				$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_page_template, $post_id );
-				require_once $template_file_name;
+				$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		} else {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_post_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_post_template, $post_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		}
 		$general_settings_arr = get_option( 'pgfw_general_settings_save', array() );
 		$pdf_file_name        = array_key_exists( 'pgfw_general_pdf_file_name', $general_settings_arr ) ? $general_settings_arr['pgfw_general_pdf_file_name'] : 'post_name';
@@ -253,12 +253,12 @@ class Pdf_Generator_For_Wp_Common {
 			$html = '';
 			$html = apply_filters( 'wps_pgfw_add_cover_page_template_to_bulk_pdf', $html );
 			foreach ( $prod_id as $id ) {
-				$html .= return_ob_html( $id );
+				$html .= call_user_func( $pgfw_renderer, $id );
 			}
 		} else {
 			$html  = '';
 			$html  = apply_filters( 'wps_pgfw_add_cover_page_template_to_single_pdf', $html );
-			$html .= return_ob_html( $prod_id, $template_name );
+			$html .= call_user_func( $pgfw_renderer, $prod_id, $template_name );
 		}
 		$html        = str_replace( '[WORDPRESS_PDF]', '', $html );
 		$paper_sizes = array(
@@ -1117,11 +1117,11 @@ class Pdf_Generator_For_Wp_Common {
 		if ( 'page' === get_post_type( $prod_id ) ) {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_page_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_page_template, $prod_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		} else {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_post_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_post_template, $prod_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		}
 
 		$post                 = get_post( $prod_id );
@@ -1136,7 +1136,7 @@ class Pdf_Generator_For_Wp_Common {
 
 		$html  = '';
 		$html  .= apply_filters( 'wps_pgfw_add_cover_page_template_to_single_pdf', $html );
-		$html .= return_ob_html( $prod_id, $template = '' );
+		$html .= call_user_func( $pgfw_renderer, $prod_id, '' );
 
 		$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
 

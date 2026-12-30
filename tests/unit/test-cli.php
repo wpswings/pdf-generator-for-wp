@@ -62,4 +62,40 @@ class Test_PGFW_CLI extends WP_UnitTestCase {
 		$this->assertFalse( PGFW_Generated_Files::refresh( 999999 ) );
 		wp_delete_file( PGFW_Generated_Files::get( $html )['path'] );
 	}
+
+	/**
+	 * Posts with different templates in one process, as "wp pgfw bulk" does (#239).
+	 */
+	public function test_different_templates_in_one_process() {
+		$file = get_temp_dir() . 'pgfw-custom-template.php';
+		file_put_contents( $file, "<?php\nfunction return_ob_html( \$post_id, \$template_name = '' ) {\n\treturn '<p>CUSTOM ' . \$post_id . '</p>';\n}\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$post   = self::factory()->post->create( array( 'post_title' => 'Default design' ) );
+		$other  = self::factory()->post->create();
+		$custom = function ( $path, $name, $post_id ) use ( $file, $other ) {
+			return $post_id === $other ? $file : $path;
+		};
+		$html   = array();
+		$spy    = function ( $value ) use ( &$html ) {
+			$html[] = $value;
+			return $value;
+		};
+		add_filter( 'pgfw_load_templates_for_pdf_html', $custom, 10, 3 );
+		add_filter( 'pgfw_engine_html', $spy );
+		$service = array();
+		foreach ( array( $post, $other, $post, $other ) as $id ) {
+			$service[] = PGFW_Pdf_Service::render_post( $id );
+		}
+		remove_filter( 'pgfw_load_templates_for_pdf_html', $custom, 10 );
+		remove_filter( 'pgfw_engine_html', $spy );
+		unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+
+		foreach ( $service as $result ) {
+			$this->assertNotWPError( $result );
+		}
+		$this->assertCount( 4, $html );
+		foreach ( array( 0, 2 ) as $i ) {
+			$this->assertStringContainsString( 'Default design', $html[ $i ] );
+			$this->assertStringContainsString( 'CUSTOM ' . $other, $html[ $i + 1 ] );
+		}
+	}
 }
