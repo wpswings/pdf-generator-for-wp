@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @param string $invoice_id current invoice ID.
  * @return string
  */
-function return_ob_value( $order_id, $type, $invoice_id ) {
+function return_ob_value( $order_id, $type, $invoice_id ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- used by all invoice designs.
 
 	$order_details         = do_shortcode( '[WPG_FETCH_ORDER order_id ="' . $order_id . '"]' );
 
@@ -272,12 +272,11 @@ function return_ob_value( $order_id, $type, $invoice_id ) {
           <h2 class="name">' . $billing_details['billing_company'] . '</h2>
           <div class="address">' . $billing_details['billing_address_1'] . ',' . $billing_details['billing_city'] . ',' . $billing_details['billing_state'] . ',' . $billing_details['billing_postcode'] . '</div>
           <div>' . $billing_details['billing_phone'] . '</div>
-          <div class="email"><a href="mailto:john@example.com">' . $billing_details['billing_email'] . '</a></div>
+          <div class="email"><a href="mailto:' . $billing_details['billing_email'] . '">' . $billing_details['billing_email'] . '</a></div>
         </div>
         <div id="invoice">
           <h1>' . $invoice_id . '</h1>
           <div class="date">Date of Invoice: ' . $billing_details['order_created_date'] . '</div>
-          <div class="date">Due Date: 30/06/2014</div>
         </div>
       </div>';
 		if ( 'invoice' === $type ) {
