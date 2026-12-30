@@ -19,8 +19,7 @@ if ( ! function_exists( 'wpg_invoice_share_meta' ) ) {
 	function wpg_invoice_share_meta( $invoice_id, $order_id, $type, $invoice_url = '' ) {
 		$share_link = $invoice_url;
 		if ( empty( $share_link ) ) {
-			$upload_dir = wp_upload_dir();
-			$share_link = trailingslashit( $upload_dir['baseurl'] ) . 'invoices/' . rawurlencode( $invoice_id ) . '.pdf';
+			$share_link = PGFW_Woo_Documents::file_url( PGFW_Woo_Documents::file_path( $invoice_id ) );
 		}
 
 		$share_link = $share_link ? $share_link : home_url( '/' );

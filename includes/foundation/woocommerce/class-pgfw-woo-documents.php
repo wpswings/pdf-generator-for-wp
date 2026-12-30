@@ -112,9 +112,7 @@ class PGFW_Woo_Documents {
 			}
 		}
 
-		$upload = wp_upload_dir();
-		$dir    = trailingslashit( $upload['basedir'] ) . 'invoices/';
-		$path   = $dir . self::get_file_name( $order, $type, $args ) . '.pdf';
+		$path = self::file_path( self::get_file_name( $order, $type, $args ) );
 
 		if ( 'yes' === get_option( 'wpg_generate_invoice_from_cache' ) && file_exists( $path ) ) {
 			return $path;
@@ -138,15 +136,13 @@ class PGFW_Woo_Documents {
 			return new WP_Error( 'pgfw_render_failed', $e->getMessage() );
 		}
 
-		if ( ! file_exists( $dir ) ) {
-			wp_mkdir_p( $dir );
-		}
+		self::make_dir( $path );
 		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return new WP_Error( 'pgfw_write_failed', __( 'Could not save the PDF file.', 'pdf-generator-for-wp' ) );
 		}
 
 		if ( 'invoice' === $type ) {
-			do_action( 'mwb_wpg_upload_invoice_in_storage', $path, trailingslashit( $upload['baseurl'] ) . 'invoices/' . basename( $path ), $order->get_id(), basename( $path, '.pdf' ) );
+			do_action( 'mwb_wpg_upload_invoice_in_storage', $path, self::file_url( $path ), $order->get_id(), basename( $path, '.pdf' ) );
 		}
 
 		/**
@@ -160,6 +156,72 @@ class PGFW_Woo_Documents {
 		do_action( 'pgfw_woo_document_generated', $path, $order, $type, $args );
 
 		return $path;
+	}
+
+	/**
+	 * Path of a saved order document: uploads/invoices/{secret}/{name}.pdf. Names such as invoice_12.pdf are
+	 * easy to guess, so each file has its own secret folder.
+	 *
+	 * @since 1.7.0
+	 * @param string $name File name without extension.
+	 * @return string
+	 */
+	public static function file_path( $name ) {
+		return trailingslashit( wp_upload_dir()['basedir'] ) . 'invoices/' . pgfw_secret_folder( 'invoices/' . $name ) . '/' . $name . '.pdf';
+	}
+
+	/**
+	 * URL of a saved order document.
+	 *
+	 * @since 1.7.0
+	 * @param string $path Path from file_path().
+	 * @return string
+	 */
+	public static function file_url( $path ) {
+		return trailingslashit( wp_upload_dir()['baseurl'] ) . 'invoices/' . basename( dirname( $path ) ) . '/' . rawurlencode( basename( $path ) );
+	}
+
+	/**
+	 * Create the folder of a saved document, without directory listing.
+	 *
+	 * @since 1.7.0
+	 * @param string $path Path from file_path().
+	 * @return void
+	 */
+	public static function make_dir( $path ) {
+		$dir = dirname( $path );
+		wp_mkdir_p( $dir );
+		foreach ( array( $dir, dirname( $dir ) ) as $folder ) {
+			if ( is_dir( $folder ) && ! file_exists( $folder . '/index.php' ) ) {
+				file_put_contents( $folder . '/index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			}
+		}
+	}
+
+	/**
+	 * Move documents saved by earlier versions (uploads/invoices/invoice_12.pdf) into their secret folders.
+	 * Runs in small steps on admin pages until no file is left.
+	 *
+	 * @since 1.7.0
+	 * @return void
+	 */
+	public static function move_old_files() {
+		if ( get_option( 'pgfw_invoices_moved' ) ) {
+			return;
+		}
+		$files = (array) glob( trailingslashit( wp_upload_dir()['basedir'] ) . 'invoices/*.pdf' );
+		foreach ( array_slice( $files, 0, 200 ) as $file ) {
+			$path = self::file_path( basename( $file, '.pdf' ) );
+			self::make_dir( $path );
+			if ( file_exists( $path ) ) {
+				wp_delete_file( $file ); // A newer copy is already in place.
+			} elseif ( ! rename( $file, $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- own file in uploads.
+				return; // Try again on a later page.
+			}
+		}
+		if ( count( $files ) <= 200 ) {
+			update_option( 'pgfw_invoices_moved', 1 );
+		}
 	}
 
 	/**

@@ -56,7 +56,7 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		$dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'pgfw-forms/test';
-		foreach ( (array) glob( $dir . '/*.pdf' ) as $file ) {
+		foreach ( (array) glob( $dir . '/*/*.pdf' ) as $file ) {
 			wp_delete_file( $file );
 		}
 		PGFW_Forms::reset();
@@ -177,8 +177,8 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 		$this->assertFileExists( $path );
 		$this->assertSame( '%PDF', file_get_contents( $path, false, null, 0, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( 'Entry-Jane-Doe-12.pdf', basename( $path ) );
-		$this->assertStringContainsString( '/pgfw-forms/test/', $path );
-		$this->assertFileExists( dirname( $path, 2 ) . '/.htaccess' );
+		$this->assertMatchesRegularExpression( '#/pgfw-forms/test/[a-z0-9]{32}/#', $path, 'secret folder' );
+		$this->assertFileExists( dirname( $path, 3 ) . '/.htaccess' );
 
 		// Default template: form title from the adapter, all fields.
 		$this->assertStringContainsString( '<h1>Contact</h1>', $this->html );
@@ -360,5 +360,41 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 		$this->assertStringContainsString( '/pgfw-forms/cf7/', $attached[0] );
 		$this->assertSame( '%PDF', file_get_contents( $attached[0], false, null, 0, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		wp_delete_file( $attached[0] );
+	}
+
+	/**
+	 * Deleting a stored PDF removes its secret folder; Site Health reports open folders (#224).
+	 */
+	public function test_storage_folder_cleanup_and_health() {
+		$upload = trailingslashit( wp_upload_dir()['basedir'] );
+		$dir    = $upload . 'pgfw-forms/test/' . str_repeat( 'a', 32 );
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/x.pdf', '%PDF' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = PGFW_Generated_Files::add( array( 'path' => $dir . '/x.pdf' ) );
+		$this->assertTrue( PGFW_Generated_Files::delete( $id ) );
+		$this->assertDirectoryDoesNotExist( $dir );
+		$this->assertDirectoryExists( dirname( $dir ) );
+
+		$code = 200;
+		$http = function () use ( &$code ) {
+			return array(
+				'headers'  => array(),
+				'body'     => 200 === $code ? 'pgfw' : '',
+				'response' => array(
+					'code'    => $code,
+					'message' => '',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		};
+		add_filter( 'pre_http_request', $http );
+		$open = PGFW_Storage_Health::test();
+		$this->assertSame( 'recommended', $open['status'] );
+		$this->assertStringContainsString( 'deny all', $open['description'] );
+		$code = 403;
+		$this->assertSame( 'good', PGFW_Storage_Health::test()['status'] );
+		remove_filter( 'pre_http_request', $http );
+		$this->assertSame( array(), (array) glob( $upload . 'pgfw-forms/pgfw-check-*' ), 'test file removed' );
 	}
 }

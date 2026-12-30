@@ -141,6 +141,11 @@ class PGFW_Form_PDF {
 			return $dir;
 		}
 		$name = self::file_name( $settings['filename'], $context, $entry );
+		// Own secret folder per file: nginx ignores the .htaccess, and names made from form fields can be guessed.
+		$dir .= '/' . strtolower( wp_generate_password( 32, false ) );
+		if ( ! wp_mkdir_p( $dir ) ) {
+			return new WP_Error( 'pgfw_form_pdf_dir', __( 'Could not create the form PDF folder.', 'pdf-generator-for-wp' ) );
+		}
 		$path = trailingslashit( $dir ) . wp_unique_filename( $dir, $name );
 		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return new WP_Error( 'pgfw_form_pdf_write', __( 'Could not write the form PDF.', 'pdf-generator-for-wp' ) );
