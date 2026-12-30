@@ -830,8 +830,11 @@ class Pdf_Generator_For_Wp_Common {
 
 			// Webp Image Start Fixes ///////////////////////////////////////////////////////////
 			// Load HTML content into DOMDocument.
-			$dom = new DOMDocument();
+			$dom    = new DOMDocument();
+			$errors = libxml_use_internal_errors( true ); // The invoice designs repeat IDs: no warnings in the log.
 			$dom->loadHTML( $html );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $errors );
 
 			// Find all img tags.
 			$imgs = $dom->getElementsByTagName( 'img' );
