@@ -66,6 +66,11 @@
 		e.stopImmediatePropagation();
 		var post = document.getElementById( 'pgfw_current_post_id' );
 		open( button, { source: 'download_button', id: post ? post.getAttribute( 'data-post-id' ) : 0, button: button } );
+		var typed = document.getElementById( 'pgfw-user-email-input' );
+		var email = form.querySelector( 'input[type=email]' );
+		if ( typed && email && ! email.value ) {
+			email.value = typed.value;
+		}
 	}, true );
 
 	document.addEventListener( 'click', function ( e ) {
