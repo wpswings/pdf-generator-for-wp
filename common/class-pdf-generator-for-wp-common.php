@@ -752,7 +752,6 @@ class Pdf_Generator_For_Wp_Common {
 	 */
 	public function wpg_invoice_name_for_file( $type, $order_id ) {
 		$invoice_name_option = get_option( 'wps_wpg_invoice_name' );
-		$invoice_id          = $this->wpg_invoice_number( $order_id );
 		if ( 'invoice' === $type ) {
 			if ( 'custom' === $invoice_name_option ) {
 				$custom_invoice_name = get_option( 'wps_wpg_custom_invoice_name' );
@@ -760,7 +759,7 @@ class Pdf_Generator_For_Wp_Common {
 			} elseif ( 'invoice_orderid' === $invoice_name_option ) {
 				$invoice_name = 'invoice_' . $order_id;
 			} elseif ( 'invoice_id' === $invoice_name_option ) {
-				$invoice_name = $invoice_id;
+				$invoice_name = $this->wpg_invoice_number( $order_id );
 			} else {
 				$invoice_name = $type . '_' . $order_id;
 			}
@@ -796,7 +795,7 @@ class Pdf_Generator_For_Wp_Common {
 		require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'package/lib/dompdf/vendor/autoload.php';
 		$pgfw_invoice_template            = get_option( 'wpg_invoice_template' );
 		$pgfw_generate_invoice_from_cache = get_option( 'wpg_generate_invoice_from_cache' );
-		$invoice_id                       = $this->wpg_invoice_number( $order_id );
+		$invoice_id                       = PGFW_Woo_Document_Number::for_document( $order_id, $type );
 		$invoice_name                     = $this->wpg_invoice_name_for_file( $type, $order_id );
 		$upload_dir                       = wp_upload_dir();
 		$upload_basedir                   = $upload_dir['basedir'] . '/invoices/';
