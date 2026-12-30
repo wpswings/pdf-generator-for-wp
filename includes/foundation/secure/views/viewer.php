@@ -67,7 +67,7 @@ $pgfw_viewer_config = array(
 		<?php endif; ?>
 	</div>
 	<div class="pgfw-pages" id="pgfw-pages-wrap"><div class="pgfw-msg"><?php esc_html_e( 'Loading…', 'pdf-generator-for-wp' ); ?></div></div>
-	<script>window.pgfwViewer = <?php echo wp_json_encode( $pgfw_viewer_config, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); ?>;</script>
+	<script data-pgfw-config>window.pgfwViewer = <?php echo wp_json_encode( $pgfw_viewer_config, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); ?>;</script>
 	<script type="module">
 		import * as pdfjsLib from <?php echo wp_json_encode( add_query_arg( 'ver', $pgfw_viewer['version'], $pgfw_viewer['pdfjs'] ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG ); ?>;
 		window.pgfwPdfjs = pdfjsLib;

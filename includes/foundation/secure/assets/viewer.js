@@ -6,6 +6,10 @@
 ( async function () {
 	const cfg = window.pgfwViewer;
 	const pdfjsLib = window.pgfwPdfjs;
+	// The data link is only for this script: do not leave it in the page or the console.
+	delete window.pgfwViewer;
+	delete window.pgfwPdfjs;
+	document.querySelectorAll( 'script[data-pgfw-config]' ).forEach( ( el ) => el.remove() );
 	const wrap = document.getElementById( 'pgfw-pages-wrap' );
 	const pageNo = document.getElementById( 'pgfw-page' );
 	const pageCount = document.getElementById( 'pgfw-pages' );
@@ -30,7 +34,7 @@
 
 	let pdf;
 	try {
-		pdf = await pdfjsLib.getDocument( { url: cfg.url, withCredentials: true, isEvalSupported: false, enableXfa: false } ).promise;
+		pdf = await pdfjsLib.getDocument( { url: cfg.url, httpHeaders: { 'X-PGFW-Viewer': '1' }, withCredentials: true, isEvalSupported: false, enableXfa: false } ).promise;
 	} catch ( err ) {
 		wrap.innerHTML = '';
 		const msg = document.createElement( 'div' );
