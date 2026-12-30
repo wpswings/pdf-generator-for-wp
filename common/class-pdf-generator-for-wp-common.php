@@ -803,7 +803,9 @@ class Pdf_Generator_For_Wp_Common {
 		$path                             = $upload_basedir . $invoice_name . '.pdf';
 		$file_url                         = $upload_dir['baseurl'] . '/invoices/' . $invoice_name . '.pdf';
 
-		if ( ( 'yes' === $pgfw_generate_invoice_from_cache ) && file_exists( $path ) ) {
+		$pgfw_order                       = wc_get_order( $order_id );
+
+		if ( ( 'yes' === $pgfw_generate_invoice_from_cache ) && PGFW_Woo_Documents::is_own_file( $pgfw_order, $type, $path ) ) {
 			if ( 'download_locally' === $action ) {
 				$this->wpg_download_already_existing_invoice_file( $file_url );
 			} elseif ( 'download_on_server' === $action ) {
@@ -897,6 +899,9 @@ class Pdf_Generator_For_Wp_Common {
 				if ( ! file_exists( $path ) ) {
 					@file_put_contents( $path, $output ); // phpcs:ignore
 				}
+				if ( $pgfw_order instanceof WC_Order && is_file( $path ) ) {
+					PGFW_Woo_Documents::remember_file( $pgfw_order, $type, $path );
+				}
 				if ( 'invoice' === $type ) {
 					do_action( 'mwb_wpg_upload_invoice_in_storage', $path, $file_url, $order_id, $invoice_name );
 				}
@@ -913,6 +918,9 @@ class Pdf_Generator_For_Wp_Common {
 				}
 				if ( ! file_exists( $path ) ) {
 					@file_put_contents( $path, $output ); // phpcs:ignore
+				}
+				if ( $pgfw_order instanceof WC_Order && is_file( $path ) ) {
+					PGFW_Woo_Documents::remember_file( $pgfw_order, $type, $path );
 				}
 				if ( 'invoice' === $type ) {
 					do_action( 'mwb_wpg_upload_invoice_in_storage', $path, $file_url, $order_id, $invoice_name );
