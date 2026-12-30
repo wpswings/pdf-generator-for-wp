@@ -429,6 +429,7 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Cache answers', 'pdf-generator-for-wp' ); ?></th>
 				<td>
+					<input type="hidden" name="pgfw_ai[cache]" value="0">
 					<label><input type="checkbox" name="pgfw_ai[cache]" value="1" <?php checked( $pgfw_ai['cache'] ); ?>> <?php esc_html_e( 'Reuse the answer when exactly the same content is sent again (saves tokens)', 'pdf-generator-for-wp' ); ?></label><br>
 					<?php esc_html_e( 'Keep answers for', 'pdf-generator-for-wp' ); ?> <input type="number" min="1" max="365" name="pgfw_ai[cache_days]" value="<?php echo esc_attr( $pgfw_ai['cache_days'] ); ?>" style="width:80px;"> <?php esc_html_e( 'days', 'pdf-generator-for-wp' ); ?>
 					<button type="submit" class="button-link" name="do" value="clear_cache" style="margin-left:12px;"><?php esc_html_e( 'Clear cache', 'pdf-generator-for-wp' ); ?></button>
