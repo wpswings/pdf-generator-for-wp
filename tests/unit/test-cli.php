@@ -67,7 +67,7 @@ class Test_PGFW_CLI extends WP_UnitTestCase {
 	 * Posts with different templates in one process, as "wp pgfw bulk" does (#239).
 	 */
 	public function test_different_templates_in_one_process() {
-		$file = get_temp_dir() . 'pgfw-custom-template.php';
+		$file = get_temp_dir() . 'pgfw-cli-custom-template.php';
 		file_put_contents( $file, "<?php\nfunction return_ob_html( \$post_id, \$template_name = '' ) {\n\treturn '<p>CUSTOM ' . \$post_id . '</p>';\n}\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$post   = self::factory()->post->create( array( 'post_title' => 'Default design' ) );
 		$other  = self::factory()->post->create();
