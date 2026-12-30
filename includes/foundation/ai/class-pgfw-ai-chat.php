@@ -250,6 +250,7 @@ class PGFW_AI_Chat {
 				$prompt,
 				array(
 					'feature'     => 'chat',
+					'required'    => 'answer',
 					'object_type' => $type,
 					'object_id'   => $id,
 					'max_tokens'  => 2000,

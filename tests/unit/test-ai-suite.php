@@ -133,6 +133,54 @@ class Test_PGFW_AI_Suite extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Failed answers (bad JSON, cut off, missing content) are not cached: the next try asks again (#242).
+	 */
+	public function test_failed_answers_are_not_cached() {
+		$this->ai = PGFW_AI_Mock::start( 'openai' );
+		$request  = array(
+			'prompt'   => 'Write a cover',
+			'required' => 'title',
+		);
+		$this->ai->reply( '{"title":"Cut o' );
+		$this->assertSame( 'pgfw_ai_bad_json', PGFW_AI_Client::complete_json( $request )->get_error_code() );
+		$this->ai->reply( array( 'title' => ' ' ) );
+		$this->assertSame( ' ', PGFW_AI_Client::complete_json( $request )['title'] );
+		$this->ai->reply( array( 'title' => 'Good' ) );
+		$this->assertSame( 'Good', PGFW_AI_Client::complete_json( $request )['title'] );
+		$this->assertSame( 3, $this->ai->count() );
+		$this->assertTrue( PGFW_AI_Client::complete_json( $request )['_result']['cached'], 'good answers are cached' );
+
+		// Cut off at the token limit.
+		$stop  = 'length';
+		$layer = function () use ( &$stop ) {
+			return function () use ( &$stop ) {
+				return array(
+					'text' => 'Half a sent',
+					'stop' => $stop,
+				);
+			};
+		};
+		add_filter( 'pgfw_ai_shared_layer', $layer );
+		PGFW_AI_Client::complete( array( 'prompt' => 'Long text' ) );
+		$this->assertFalse( PGFW_AI_Client::complete( array( 'prompt' => 'Long text' ) )['cached'] );
+		$stop = 'stop';
+		PGFW_AI_Client::complete( array( 'prompt' => 'Long text' ) );
+		$this->assertTrue( PGFW_AI_Client::complete( array( 'prompt' => 'Long text' ) )['cached'] );
+		remove_filter( 'pgfw_ai_shared_layer', $layer );
+
+		// A bad answer cached by an earlier version is dropped.
+		$stored = array(
+			'system' => 'Respond with one valid JSON object only, no code fences or other text.',
+			'prompt' => 'Old',
+			'json'   => true,
+		);
+		$key    = PGFW_AI_Client::cache_key( $stored, 'openai', PGFW_AI_Client::model() );
+		set_transient( $key, array( 'text' => '{"broken' ), HOUR_IN_SECONDS );
+		$this->ai->reply( array( 'ok' => 1 ) );
+		$this->assertSame( 1, PGFW_AI_Client::complete_json( array( 'prompt' => 'Old' ) )['ok'] );
+	}
+
+	/**
 	 * Same request = cache hit (no call, no tokens, action fires); any change to what is sent = miss.
 	 */
 	public function test_cache_hit_and_miss() {
