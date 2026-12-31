@@ -223,6 +223,64 @@ if ( ! function_exists( 'wps_generate_pdf' ) ) {
 	}
 
 	/**
+	 * Load a PDF template file once and return its render function.
+	 *
+	 * A template returns the name of its function (function( $post_id, $template_name ): HTML). Older
+	 * templates (Pro, custom ones) declare return_ob_html() instead: that name can exist only once per
+	 * request, so it is matched with the file that declared it. This way one process (WP-CLI, bulk, cron)
+	 * can render posts with different templates.
+	 *
+	 * @since 1.7.0
+	 * @param string $file Template file.
+	 * @return callable
+	 */
+	function pgfw_get_template_renderer( $file ) {
+		static $renderers = array();
+
+		$path = realpath( $file );
+		$path = $path ? $path : $file;
+		if ( isset( $renderers[ $path ] ) ) {
+			return $renderers[ $path ];
+		}
+
+		$renderer = null;
+		if ( ! in_array( $path, get_included_files(), true ) ) {
+			if ( function_exists( 'return_ob_html' ) && is_readable( $path ) && preg_match( '/^\s*function\s+return_ob_html\s*\(/m', (string) file_get_contents( $path ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local PHP file.
+				// A second old-style template: loading it would be a fatal error, so the loaded one is used.
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( 'Two PDF templates declare return_ob_html(). Give "%s" its own function name and return that name.', basename( $path ) ) ), '1.7.0' );
+			} else {
+				$renderer = require $path;
+			}
+		} elseif ( function_exists( 'pgfw_admin_template1_html' ) && 'pdf-generator-for-wp-admin-template1.php' === basename( $path ) ) {
+			$renderer = 'pgfw_admin_template1_html';
+		}
+		if ( ! is_string( $renderer ) || ! is_callable( $renderer ) ) {
+			$renderer = 'return_ob_html';
+		}
+		$renderers[ $path ] = $renderer;
+		return $renderer;
+	}
+
+	/**
+	 * Folder name for a generated file that cannot be guessed from the file name.
+	 *
+	 * Web servers other than Apache ignore .htaccess, so each PDF with personal data gets its own secret
+	 * folder. The file name itself stays readable (it is also the attachment and download name).
+	 *
+	 * @since 1.7.0
+	 * @param string $name File name.
+	 * @return string 32 characters.
+	 */
+	function pgfw_secret_folder( $name ) {
+		$key = (string) get_option( 'pgfw_storage_key', '' );
+		if ( '' === $key ) {
+			add_option( 'pgfw_storage_key', wp_generate_password( 64, false ) );
+			$key = (string) get_option( 'pgfw_storage_key', '' );
+		}
+		return substr( hash_hmac( 'sha256', (string) $name, $key ), 0, 32 );
+	}
+
+	/**
 	 * Apply password protection/encryption to a rendered Dompdf document, using
 	 * wps_pgfw_get_pdf_password() to resolve which password (override or global) applies.
 	 *

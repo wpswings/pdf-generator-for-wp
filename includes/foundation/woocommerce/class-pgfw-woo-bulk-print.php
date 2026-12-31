@@ -79,7 +79,8 @@ class PGFW_Woo_Bulk_Print {
 			return $redirect_to;
 		}
 		$ids   = array_slice( array_values( array_filter( array_map( 'absint', (array) $ids ) ) ), 0, self::get_limit() );
-		$token = wp_generate_password( 20, false );
+		// Lower case: output() reads the token with sanitize_key().
+		$token = strtolower( wp_generate_password( 32, false ) );
 		set_transient(
 			self::ENDPOINT . '_' . $token,
 			array(
@@ -182,7 +183,7 @@ class PGFW_Woo_Bulk_Print {
 				wp_delete_file( $old );
 			}
 		}
-		$path = $dir . sanitize_file_name( $type . '-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false ) . '.pdf' );
+		$path = $dir . sanitize_file_name( $type . '-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 24, false ) . '.pdf' );
 		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return new WP_Error( 'pgfw_write_failed', __( 'Could not save the PDF file.', 'pdf-generator-for-wp' ) );
 		}

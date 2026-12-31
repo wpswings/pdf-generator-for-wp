@@ -181,6 +181,7 @@ class PGFW_AI_Catalog_Copy {
 				$prompt,
 				array(
 					'feature'     => 'catalog_copy',
+					'required'    => 'copy',
 					'object_type' => 'product',
 					'object_id'   => $product_id,
 					'max_tokens'  => 2000,

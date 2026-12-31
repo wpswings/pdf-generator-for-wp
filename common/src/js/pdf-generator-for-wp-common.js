@@ -54,9 +54,12 @@
             location.reload();
           }, 5000);
         },
-        error: function () {
+        error: function (xhr) {
+          // 403: the server says why (members only, details needed first).
           $("#pgfw-user-email-submittion-message").html(
-            pgfw_common_param.email_submit_error
+            403 === xhr.status && xhr.responseText.length > 2
+              ? xhr.responseText
+              : pgfw_common_param.email_submit_error
           );
         },
       });

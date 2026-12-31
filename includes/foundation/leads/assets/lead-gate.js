@@ -26,7 +26,7 @@
 	}
 
 	function open( link, target ) {
-		pending = { href: link.href, target: link.getAttribute( 'target' ), source: target.source, id: target.id };
+		pending = { href: link.href, target: link.getAttribute( 'target' ), source: target.source, id: target.id, button: target.button };
 		lastFocus = document.activeElement;
 		errors.hidden = true;
 		modal.hidden = false;
@@ -55,6 +55,23 @@
 		} );
 		errors.hidden = false;
 	}
+
+	// "Email me this PDF": ask for the lead first, then send the form again.
+	document.addEventListener( 'click', function ( e ) {
+		var button = e.target.closest ? e.target.closest( '#pgfw-submit-email-user' ) : null;
+		if ( ! button || ! cfg.gate.download_button ) {
+			return;
+		}
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		var post = document.getElementById( 'pgfw_current_post_id' );
+		open( button, { source: 'download_button', id: post ? post.getAttribute( 'data-post-id' ) : 0, button: button } );
+		var typed = document.getElementById( 'pgfw-user-email-input' );
+		var email = form.querySelector( 'input[type=email]' );
+		if ( typed && email && ! email.value ) {
+			email.value = typed.value;
+		}
+	}, true );
 
 	document.addEventListener( 'click', function ( e ) {
 		var link = e.target.closest ? e.target.closest( 'a[href]' ) : null;
@@ -112,7 +129,9 @@
 				cfg.gate.download_button = false;
 				cfg.gate.catalog = false;
 				close();
-				if ( go.target === '_blank' ) {
+				if ( go.button ) {
+					go.button.click();
+				} else if ( go.target === '_blank' ) {
 					window.open( go.href, '_blank' );
 				} else {
 					window.location.href = go.href;

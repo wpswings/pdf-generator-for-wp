@@ -126,6 +126,16 @@ class PGFW_Generated_Files {
 	}
 
 	/**
+	 * Whether a row's expiry time has passed (the daily purge removes it later).
+	 *
+	 * @param array $row Row.
+	 * @return bool
+	 */
+	public static function is_expired( array $row ) {
+		return ! empty( $row['expires_at'] ) && (int) strtotime( $row['expires_at'] . ' UTC' ) <= time();
+	}
+
+	/**
 	 * Latest row with a given hash (to reuse an identical file).
 	 *
 	 * @param string $hash SHA-256.
@@ -153,7 +163,8 @@ class PGFW_Generated_Files {
 	/**
 	 * Rows matching filters, newest first.
 	 *
-	 * @param array $args object_type, object_id, owner_id, document_id, per_page (1-100, default 20), page (default 1).
+	 * @param array $args object_type, object_id, owner_id, document_id, per_page (1-100, default 20), page (default 1),
+	 *                    hide_expired (default false).
 	 * @return array array( rows => array[], total => int ).
 	 */
 	public static function query( array $args = array() ) {
@@ -173,6 +184,10 @@ class PGFW_Generated_Files {
 				$where[]  = "{$column} = {$format}";
 				$values[] = '%s' === $format ? sanitize_key( $args[ $column ] ) : (int) $args[ $column ];
 			}
+		}
+		if ( ! empty( $args['hide_expired'] ) ) {
+			$where[]  = '( expires_at IS NULL OR expires_at > %s )';
+			$values[] = current_time( 'mysql', true );
 		}
 		$per_page = isset( $args['per_page'] ) ? min( 100, max( 1, (int) $args['per_page'] ) ) : 20;
 		$page     = isset( $args['page'] ) ? max( 1, (int) $args['page'] ) : 1;
@@ -226,6 +241,10 @@ class PGFW_Generated_Files {
 		}
 		if ( $delete_file && self::is_safe_path( $row['path'] ) && file_exists( $row['path'] ) ) {
 			wp_delete_file( $row['path'] );
+			$dir = dirname( $row['path'] );
+			if ( preg_match( '/^[a-z0-9]{32}$/', basename( $dir ) ) && is_dir( $dir ) && ! array_diff( (array) scandir( $dir ), array( '.', '..' ) ) ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- the file's own, now empty folder.
+			}
 		}
 		return (bool) $wpdb->delete( self::table(), array( 'id' => (int) $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}

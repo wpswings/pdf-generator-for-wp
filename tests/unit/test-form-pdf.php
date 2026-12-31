@@ -56,7 +56,7 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		$dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'pgfw-forms/test';
-		foreach ( (array) glob( $dir . '/*.pdf' ) as $file ) {
+		foreach ( (array) glob( $dir . '/*/*.pdf' ) as $file ) {
 			wp_delete_file( $file );
 		}
 		PGFW_Forms::reset();
@@ -177,8 +177,8 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 		$this->assertFileExists( $path );
 		$this->assertSame( '%PDF', file_get_contents( $path, false, null, 0, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( 'Entry-Jane-Doe-12.pdf', basename( $path ) );
-		$this->assertStringContainsString( '/pgfw-forms/test/', $path );
-		$this->assertFileExists( dirname( $path, 2 ) . '/.htaccess' );
+		$this->assertMatchesRegularExpression( '#/pgfw-forms/test/[a-z0-9]{32}/#', $path, 'secret folder' );
+		$this->assertFileExists( dirname( $path, 3 ) . '/.htaccess' );
 
 		// Default template: form title from the adapter, all fields.
 		$this->assertStringContainsString( '<h1>Contact</h1>', $this->html );
@@ -360,5 +360,118 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 		$this->assertStringContainsString( '/pgfw-forms/cf7/', $attached[0] );
 		$this->assertSame( '%PDF', file_get_contents( $attached[0], false, null, 0, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		wp_delete_file( $attached[0] );
+	}
+
+	/**
+	 * A Builder form document chosen as the template is used for the PDF (#235).
+	 */
+	public function test_builder_document_as_template() {
+		$block  = array(
+			'type'   => 'text',
+			'x'      => 10,
+			'y'      => 10,
+			'width'  => 400,
+			'height' => 40,
+			'source' => 'static',
+		);
+		$layout = array(
+			'pages' => array(
+				array(
+					'blocks' => array(
+						array( 'content' => '<b class="x">MY "TEMPLATE"</b>' ) + $block,
+						array( 'content' => 'From {{form.field.your-name}}' ) + $block,
+						array(
+							'content'    => 'SECRET',
+							'conditions' => array(
+								'action' => 'show',
+								'rules'  => array(
+									array(
+										'field'    => 'form.field.your-name',
+										'operator' => 'is',
+										'value'    => 'Nobody',
+									),
+								),
+							),
+						) + $block,
+					),
+				),
+			),
+		);
+
+		// Saved from the Builder.
+		if ( ! class_exists( 'Pdf_Generator_For_Wp_Admin' ) ) {
+			require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/class-pdf-generator-for-wp-admin.php';
+		}
+		$admin = new Pdf_Generator_For_Wp_Admin( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		$save  = new ReflectionMethod( $admin, 'pgfw_save_form_document' );
+		$save->setAccessible( true );
+		$id = $save->invoke( $admin, 0, 'Contact form', $layout );
+		$this->assertIsInt( $id );
+		$this->assertArrayHasKey( (string) $id, PGFW_Form_Admin::get_template_choices() );
+		$this->assertSame( $id, $save->invoke( $admin, $id, '', $layout ), 'update' );
+		$this->assertWPError( $save->invoke( $admin, self::factory()->post->create(), '', $layout ) );
+		$data = $admin->pgfw_admin_pdf_builder_data();
+		$this->assertSame( 'Contact form', $data['form_documents'][ 'form_' . $id ] );
+		$this->assertCount( 3, $data['layouts'][ 'form_' . $id ]['pages'][0]['blocks'] );
+
+		$entry = $this->entry();
+		$entry['fields']['your-name']['value'] = 'Jane {{site.admin_email}}';
+		$path = PGFW_Form_PDF::generate(
+			$entry,
+			$this->adapter,
+			array(
+				'template'       => (string) $id,
+				'custom_html'    => '',
+				'filename'       => 'doc',
+				'retention_days' => 0,
+			)
+		);
+		$this->assertFileExists( $path );
+		$this->assertStringContainsString( '<b class="x">MY "TEMPLATE"</b>', $this->html );
+		$this->assertStringContainsString( 'From Jane {{site.admin_email}}', $this->html, 'visitor text is not parsed' );
+		$this->assertStringNotContainsString( 'SECRET', $this->html );
+		$this->assertStringNotContainsString( '<h1>Contact</h1>', $this->html, 'not the default design' );
+
+		$keys = PGFW_Form_Settings::template_keys( PGFW_AI_Form_Mapper::template_html( (string) $id, '' ) );
+		$this->assertArrayHasKey( 'your-name', $keys );
+
+		// A document without a template falls back to the default design.
+		$this->assertSame( array(), PGFW_Form_PDF::get_document( (string) PGFW_Document_CPT::create( 'Empty', 'form' ) ) );
+	}
+
+	/**
+	 * Deleting a stored PDF removes its secret folder; Site Health reports open folders (#224).
+	 */
+	public function test_storage_folder_cleanup_and_health() {
+		$upload = trailingslashit( wp_upload_dir()['basedir'] );
+		$dir    = $upload . 'pgfw-forms/test/' . str_repeat( 'a', 32 );
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/x.pdf', '%PDF' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = PGFW_Generated_Files::add( array( 'path' => $dir . '/x.pdf' ) );
+		$this->assertTrue( PGFW_Generated_Files::delete( $id ) );
+		$this->assertDirectoryDoesNotExist( $dir );
+		$this->assertDirectoryExists( dirname( $dir ) );
+
+		$code = 200;
+		$http = function () use ( &$code ) {
+			return array(
+				'headers'  => array(),
+				'body'     => 200 === $code ? 'pgfw' : '',
+				'response' => array(
+					'code'    => $code,
+					'message' => '',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		};
+		add_filter( 'pre_http_request', $http );
+		$open = PGFW_Storage_Health::test();
+		$this->assertSame( 'recommended', $open['status'] );
+		$this->assertStringContainsString( 'deny all', $open['description'] );
+		$code = 403;
+		$this->assertSame( 'good', PGFW_Storage_Health::test()['status'] );
+		remove_filter( 'pre_http_request', $http );
+		$this->assertSame( array(), (array) glob( $upload . 'pgfw-forms/pgfw-check-*' ), 'test file removed' );
 	}
 }

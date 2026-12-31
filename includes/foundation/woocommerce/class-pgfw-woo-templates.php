@@ -208,7 +208,7 @@ class PGFW_Woo_Templates {
 			case 'packing_slip':
 				$document['items']  = '{{items.table_no_prices}}';
 				$document['totals'] = '';
-				$document['note']   = $order->get_customer_note() ? '<strong>' . esc_html__( 'Customer note', 'pdf-generator-for-wp' ) . ':</strong> ' . esc_html( $order->get_customer_note() ) : '';
+				$document['note']   = $order->get_customer_note() ? '<strong>' . esc_html__( 'Customer note', 'pdf-generator-for-wp' ) . ':</strong> ' . nl2br( PGFW_Smart_Tags::escape_text( $order->get_customer_note() ) ) : '';
 				break;
 			case 'proforma':
 				$document['number_label'] = __( 'Proforma number', 'pdf-generator-for-wp' );
@@ -229,7 +229,7 @@ class PGFW_Woo_Templates {
 						$notes[] = esc_html( sprintf( __( 'Refers to invoice %s.', 'pdf-generator-for-wp' ), $invoice ) );
 					}
 					if ( $refund->get_reason() ) {
-						$notes[] = '<strong>' . esc_html__( 'Reason', 'pdf-generator-for-wp' ) . ':</strong> ' . esc_html( $refund->get_reason() );
+						$notes[] = '<strong>' . esc_html__( 'Reason', 'pdf-generator-for-wp' ) . ':</strong> ' . PGFW_Smart_Tags::escape_text( $refund->get_reason() );
 					}
 					$document['note'] = implode( '<br>', $notes );
 				}

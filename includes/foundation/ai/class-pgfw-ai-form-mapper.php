@@ -44,8 +44,12 @@ class PGFW_AI_Form_Mapper {
 			return (string) $custom_html;
 		}
 		if ( ctype_digit( (string) $template ) ) {
-			$document = get_post( (int) $template );
-			return $document && class_exists( 'PGFW_Document_CPT' ) && PGFW_Document_CPT::POST_TYPE === $document->post_type ? (string) $document->post_content : '';
+			$document = PGFW_Form_PDF::get_document( $template );
+			if ( $document ) {
+				return PGFW_Form_PDF::document_text( $document );
+			}
+			$post = get_post( (int) $template );
+			return $post && class_exists( 'PGFW_Document_CPT' ) && PGFW_Document_CPT::POST_TYPE === $post->post_type ? (string) $post->post_content : '';
 		}
 		return '';
 	}

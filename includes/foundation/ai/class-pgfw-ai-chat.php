@@ -126,11 +126,24 @@ class PGFW_AI_Chat {
 		if ( 'flipbook' === $type && 'publish' !== get_post_status( $id ) && ! current_user_can( 'read_post', $id ) ) {
 			return new WP_Error( 'pgfw_chat_off', __( 'Questions are not available for this document.', 'pdf-generator-for-wp' ), array( 'status' => 404 ) );
 		}
+		// The page a PDF was uploaded to: a private or password-protected page also locks its PDFs.
+		$parent = 'attachment' === $type ? (int) wp_get_post_parent_id( $id ) : 0;
+		if ( 'attachment' === $type && ! is_post_status_viewable( (string) get_post_status( $id ) ) && ! current_user_can( 'read_post', $id ) ) {
+			return new WP_Error( 'pgfw_chat_off', __( 'Questions are not available for this document.', 'pdf-generator-for-wp' ), array( 'status' => 404 ) );
+		}
+		foreach ( array_filter( array( (int) $id, $parent ) ) as $locked ) {
+			if ( post_password_required( $locked ) && ! current_user_can( 'edit_post', $locked ) ) {
+				return new WP_Error( 'pgfw_chat_password', __( 'Enter the password of this document to ask questions.', 'pdf-generator-for-wp' ), array( 'status' => 403 ) );
+			}
+		}
 		if ( 'logged_in' === $settings['audience'] && ! is_user_logged_in() ) {
 			return new WP_Error( 'pgfw_chat_login', __( 'Please log in to ask questions.', 'pdf-generator-for-wp' ), array( 'status' => 401 ) );
 		}
-		if ( class_exists( 'PGFW_Access' ) && ! PGFW_Access::can( $id ) ) {
+		if ( class_exists( 'PGFW_Access' ) && ( ! PGFW_Access::can( $id ) || ( $parent && ! PGFW_Access::can( $parent ) ) ) ) {
 			return new WP_Error( 'pgfw_chat_plan', __( 'Your plan does not include this document.', 'pdf-generator-for-wp' ), array( 'status' => 403 ) );
+		}
+		if ( 'flipbook' === $type && class_exists( 'PGFW_Flipbook_Tools' ) && PGFW_Flipbook_Tools::gated( $id ) ) {
+			return new WP_Error( 'pgfw_chat_gated', __( 'Leave your email address to read this flipbook and ask questions.', 'pdf-generator-for-wp' ), array( 'status' => 403 ) );
 		}
 		$status = PGFW_PDF_Index::status( $id );
 		if ( ! $status || 'ok' !== $status['status'] ) {
@@ -250,6 +263,7 @@ class PGFW_AI_Chat {
 				$prompt,
 				array(
 					'feature'     => 'chat',
+					'required'    => 'answer',
 					'object_type' => $type,
 					'object_id'   => $id,
 					'max_tokens'  => 2000,

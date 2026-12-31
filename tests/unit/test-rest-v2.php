@@ -249,6 +249,55 @@ class Test_PGFW_REST_V2 extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Expired documents cannot be read, downloaded, listed or shared before the daily purge (#230).
+	 */
+	public function test_expired_documents_are_refused() {
+		global $wpdb;
+		wp_set_current_user( self::$users['admin'] );
+		$id    = PGFW_Pdf_Service::store( '%PDF-1.4 test', 'html', 0, array( 'expires' => 1 ) );
+		$route = '/documents/' . $id;
+		$this->assertSame( 200, $this->call( 'GET', $route . '/download' )->get_status() );
+		$this->assertNotSame( '', PGFW_Signed_Links::file_path( $id ) );
+
+		$wpdb->update( PGFW_Generated_Files::table(), array( 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ), array( 'id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 410, $this->call( 'GET', $route )->get_status() );
+		$this->assertSame( 410, $this->call( 'GET', $route . '/download' )->get_status() );
+		$this->assertNotContains( $id, wp_list_pluck( $this->call( 'GET', '/documents' )->get_data(), 'id' ) );
+		$this->assertSame( '', PGFW_Signed_Links::file_path( $id ), 'share links stop too' );
+		$this->assertSame( 200, $this->call( 'DELETE', $route )->get_status(), 'can still be deleted' );
+	}
+
+	/**
+	 * Share links: at most 7 days on every route, and not longer than the document (#230).
+	 */
+	public function test_share_ttl_limit() {
+		wp_set_current_user( self::$users['admin'] );
+		$keep  = PGFW_Pdf_Service::store( '%PDF-1.4 keep', 'html', 0, array() );
+		$short = PGFW_Pdf_Service::store( '%PDF-1.4 short', 'html', 0, array( 'expires' => 5 ) );
+		$list  = array( 'share' => 1 );
+
+		$this->assertSame( 400, $this->call( 'GET', '/documents', $list + array( 'share_ttl' => 100000000 ) )->get_status() );
+
+		$items = $this->call( 'GET', '/documents', $list + array( 'share_ttl' => 10080 ) )->get_data();
+		$left  = array();
+		foreach ( $items as $item ) {
+			$token               = urldecode( explode( 'pgfw_secure=', $item['share_url'] )[1] );
+			$left[ $item['id'] ] = PGFW_Signed_Links::verify( $token )['expires'] - time();
+		}
+		$this->assertEqualsWithDelta( WEEK_IN_SECONDS, $left[ $keep ], 5 );
+		$this->assertEqualsWithDelta( 5 * MINUTE_IN_SECONDS, $left[ $short ], 5 );
+
+		// Filters or internal calls cannot go past the limit either.
+		$request = new WP_REST_Request( 'GET', '/pgfw/v2/documents/' . $keep );
+		$request->set_param( 'share', true );
+		$request->set_param( 'share_ttl', 100000000 );
+		$data = ( new PGFW_Rest_V2_Controller() )->prepare_item_for_response( PGFW_Generated_Files::get( $keep ), $request )->get_data();
+		$this->assertEqualsWithDelta( WEEK_IN_SECONDS, PGFW_Signed_Links::verify( urldecode( explode( 'pgfw_secure=', $data['share_url'] )[1] ) )['expires'] - time(), 5 );
+		PGFW_Generated_Files::delete( $keep );
+		PGFW_Generated_Files::delete( $short );
+	}
+
+	/**
 	 * Expiry is honoured by the existing purge.
 	 */
 	public function test_expired_documents_are_purged() {

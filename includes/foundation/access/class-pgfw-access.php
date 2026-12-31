@@ -41,6 +41,7 @@ class PGFW_Access {
 		add_action( 'init', array( __CLASS__, 'guard_download' ), 14 );
 		add_filter( 'pgfw_pdf_download_button_filter', array( __CLASS__, 'filter_button' ), 20, 2 );
 		add_filter( 'pgfw_secure_pdf_post_allowed', array( __CLASS__, 'filter_secure_post' ), 10, 2 );
+		add_filter( 'pgfw_signed_link_allowed', array( __CLASS__, 'filter_signed_link' ), 10, 2 );
 		add_filter( 'pgfw_secure_pdf_denied_html', array( __CLASS__, 'secure_denied_html' ), 10, 2 );
 		add_filter( 'pgfw_lead_gate_required', array( __CLASS__, 'filter_lead_gate' ), 10, 3 );
 	}
@@ -322,6 +323,30 @@ class PGFW_Access {
 			return $html;
 		}
 		return self::settings()['hide_button'] ? '' : '<div class="pgfw-access-denied">' . self::denied_html( (int) $post_id ) . '</div>';
+	}
+
+	/**
+	 * Signed links: access is checked again each time a link is opened, so a link stops working as soon
+	 * as a membership or subscription ends (and does not work for anyone without access).
+	 *
+	 * @param true|WP_Error $allowed Allowed.
+	 * @param array         $payload Verified link payload.
+	 * @return true|WP_Error
+	 */
+	public static function filter_signed_link( $allowed, $payload ) {
+		if ( is_wp_error( $allowed ) || empty( $payload['type'] ) ) {
+			return $allowed;
+		}
+		$post_id = 'post' === $payload['type'] ? (int) $payload['id'] : 0;
+		if ( 'file' === $payload['type'] && class_exists( 'PGFW_Generated_Files' ) ) {
+			// A stored PDF of a post follows the rule of that post.
+			$row     = PGFW_Generated_Files::get( (int) $payload['id'] );
+			$post_id = $row && 'post' === $row['object_type'] ? (int) $row['object_id'] : 0;
+		}
+		if ( ! $post_id || self::can( $post_id ) ) {
+			return $allowed;
+		}
+		return new WP_Error( 'pgfw_link_access', __( 'You do not have access to this PDF. It is available to members only.', 'pdf-generator-for-wp' ), array( 'status' => 403 ) );
 	}
 
 	/**

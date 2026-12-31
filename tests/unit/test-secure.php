@@ -405,6 +405,68 @@ class Test_PGFW_Secure extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Stored PDFs are delivered with the watermark inside the file (#228).
+	 */
+	public function test_stored_pdf_is_stamped() {
+		require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'includes/foundation/secure/class-pgfw-pdf-stamp.php';
+		wp_set_current_user( self::factory()->user->create( array( 'user_email' => 'viewer@example.com' ) ) );
+		PGFW_Secure_Settings::set(
+			array(
+				'watermark_enabled' => true,
+				'watermark_text'    => '{user_email} (é)',
+			)
+		);
+		$engine = pgfw_get_engine();
+		$engine->load_html( '<h1>One</h1><div style="page-break-after:always"></div><p>Two (a) [b]</p>' );
+		$engine->render();
+		$pdf  = $engine->output();
+		$path = trailingslashit( wp_upload_dir()['basedir'] ) . 'pgfw-stamp-test.pdf';
+		file_put_contents( $path, $pdf ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = PGFW_Generated_Files::add( array( 'path' => $path ) );
+
+		ob_start();
+		$result = PGFW_Secure_Viewer::deliver(
+			array(
+				'type' => 'file',
+				'id'   => $id,
+				'mode' => 'download',
+			)
+		);
+		$out = ob_get_clean();
+		$this->assertTrue( $result );
+		$this->assertSame( $pdf, file_get_contents( $path ), 'stored file unchanged' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertStringStartsWith( rtrim( $pdf, "\r\n" ), $out );
+		$this->assertSame( 3, substr_count( $out, 'viewer@example.com' ), 'one form, three lines' );
+		$this->assertSame( 2, substr_count( $out, '/PGFWmark Do' ), 'on both pages' );
+		if ( getenv( 'PGFW_TESTS_KEEP_PDF' ) ) {
+			file_put_contents( getenv( 'PGFW_TESTS_KEEP_PDF' ), $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+
+		// Stamping twice works on the updated file; the viewer needs no overlay any more.
+		$twice = PGFW_Pdf_Stamp::apply( $out, 'second', PGFW_Secure_Settings::get() );
+		$this->assertSame( 3, substr_count( $twice, '(second) Tj' ) );
+		$data = PGFW_Secure_Viewer::viewer_data(
+			array(
+				'type'    => 'file',
+				'id'      => $id,
+				'mode'    => 'viewer',
+				'expires' => time() + 600,
+				'user'    => 0,
+			)
+		);
+		$this->assertSame( '', $data['watermark'] );
+
+		// Encrypted and broken files are left alone.
+		$engine = pgfw_get_engine();
+		$engine->load_html( '<p>x</p>' );
+		$engine->render();
+		$engine->set_password( 'pw', 'pw' );
+		$this->assertNull( PGFW_Pdf_Stamp::apply( $engine->output(), 'x', array() ) );
+		$this->assertNull( PGFW_Pdf_Stamp::apply( '%PDF-1.4 dummy', 'x', array() ) );
+		PGFW_Generated_Files::delete( $id );
+	}
+
+	/**
 	 * The viewer's data link is refused when it is opened directly (#227).
 	 */
 	public function test_raw_link_only_for_the_viewer() {
