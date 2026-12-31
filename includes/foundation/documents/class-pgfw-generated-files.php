@@ -241,6 +241,10 @@ class PGFW_Generated_Files {
 		}
 		if ( $delete_file && self::is_safe_path( $row['path'] ) && file_exists( $row['path'] ) ) {
 			wp_delete_file( $row['path'] );
+			$dir = dirname( $row['path'] );
+			if ( preg_match( '/^[a-z0-9]{32}$/', basename( $dir ) ) && is_dir( $dir ) && ! array_diff( (array) scandir( $dir ), array( '.', '..' ) ) ) {
+				rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- the file's own, now empty folder.
+			}
 		}
 		return (bool) $wpdb->delete( self::table(), array( 'id' => (int) $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}

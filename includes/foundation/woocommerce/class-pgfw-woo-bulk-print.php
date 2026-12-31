@@ -183,7 +183,7 @@ class PGFW_Woo_Bulk_Print {
 				wp_delete_file( $old );
 			}
 		}
-		$path = $dir . sanitize_file_name( $type . '-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false ) . '.pdf' );
+		$path = $dir . sanitize_file_name( $type . '-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 24, false ) . '.pdf' );
 		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return new WP_Error( 'pgfw_write_failed', __( 'Could not save the PDF file.', 'pdf-generator-for-wp' ) );
 		}

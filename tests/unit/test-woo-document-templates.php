@@ -242,4 +242,31 @@ class Test_PGFW_Woo_Document_Templates extends PGFW_Woo_TestCase {
 		$order->set_billing_first_name( '&lt;b&gt;Eve&lt;/b&gt;' );
 		$this->assertStringNotContainsString( '<b>', pgfw_parse_smart_tags( '{{customer.first_name|raw}}', $context ) );
 	}
+
+	/**
+	 * Saved documents have a secret address and a readable name; old files are moved (#224).
+	 */
+	public function test_saved_files_cannot_be_guessed() {
+		$orders = array( $this->create_order(), $this->create_order() );
+		$dirs   = array();
+		foreach ( $orders as $order ) {
+			$path = PGFW_Woo_Documents::generate( $order, 'packing_slip' );
+			$this->assertFileExists( $path );
+			$this->assertSame( 'packing_slip_' . $order->get_id() . '.pdf', basename( $path ) );
+			$this->assertMatchesRegularExpression( '#/invoices/[a-f0-9]{32}/#', $path );
+			$this->assertFileExists( dirname( $path ) . '/index.php' );
+			$this->assertStringEndsWith( substr( $path, strpos( $path, '/invoices/' ) ), PGFW_Woo_Documents::file_url( $path ) );
+			$this->assertSame( $path, PGFW_Woo_Documents::generate( $order, 'packing_slip' ), 'same place every time' );
+			$dirs[] = dirname( $path );
+		}
+		$this->assertNotSame( $dirs[0], $dirs[1], 'one address does not reveal another' );
+
+		$old = trailingslashit( wp_upload_dir()['basedir'] ) . 'invoices/invoice_987654.pdf';
+		file_put_contents( $old, '%PDF-old' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		delete_option( 'pgfw_invoices_moved' );
+		PGFW_Woo_Documents::move_old_files();
+		$this->assertFileDoesNotExist( $old );
+		$this->assertFileExists( PGFW_Woo_Documents::file_path( 'invoice_987654' ) );
+		$this->assertNotEmpty( get_option( 'pgfw_invoices_moved' ) );
+	}
 }

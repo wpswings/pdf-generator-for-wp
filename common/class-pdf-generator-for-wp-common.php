@@ -805,15 +805,14 @@ class Pdf_Generator_For_Wp_Common {
 		$invoice_id                       = PGFW_Woo_Document_Number::for_document( $order_id, $type );
 		$invoice_name                     = $this->wpg_invoice_name_for_file( $type, $order_id );
 		$upload_dir                       = wp_upload_dir();
-		$upload_basedir                   = $upload_dir['basedir'] . '/invoices/';
-		$path                             = $upload_basedir . $invoice_name . '.pdf';
-		$file_url                         = $upload_dir['baseurl'] . '/invoices/' . $invoice_name . '.pdf';
+		$path                             = PGFW_Woo_Documents::file_path( $invoice_name );
+		$file_url                         = PGFW_Woo_Documents::file_url( $path );
 
 		$pgfw_order                       = wc_get_order( $order_id );
 
 		if ( ( 'yes' === $pgfw_generate_invoice_from_cache ) && PGFW_Woo_Documents::is_own_file( $pgfw_order, $type, $path ) ) {
 			if ( 'download_locally' === $action ) {
-				$this->wpg_download_already_existing_invoice_file( $file_url );
+				$this->wpg_download_already_existing_invoice_file( $path );
 			} elseif ( 'download_on_server' === $action ) {
 				return $path;
 			}
@@ -896,9 +895,7 @@ class Pdf_Generator_For_Wp_Common {
 			$pdf_engine->render();
 			wps_pgfw_apply_pdf_security( $pdf_engine );
 			wps_pgfw_auto_save_pdf_to_cloud( $pdf_engine, $invoice_name . '.pdf' );
-			if ( ! file_exists( $upload_basedir ) ) {
-				wp_mkdir_p( $upload_basedir );
-			}
+			PGFW_Woo_Documents::make_dir( $path );
 
 			if ( 'download_locally' === $action ) {
 				$output = $pdf_engine->output();

@@ -20,6 +20,7 @@ require_once __DIR__ . '/class-pgfw-woo-my-account.php';
 require_once __DIR__ . '/class-pgfw-woo-bulk-print.php';
 
 PGFW_Woo_Templates::init();
+add_action( 'admin_init', array( 'PGFW_Woo_Documents', 'move_old_files' ) );
 
 /**
  * Order smart tags: {{order.*}}, {{customer.*}}, {{items.*}}, {{totals.*}}, {{tax.*}}, {{refund.*}}.

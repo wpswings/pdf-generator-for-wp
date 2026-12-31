@@ -262,6 +262,25 @@ if ( ! function_exists( 'wps_generate_pdf' ) ) {
 	}
 
 	/**
+	 * Folder name for a generated file that cannot be guessed from the file name.
+	 *
+	 * Web servers other than Apache ignore .htaccess, so each PDF with personal data gets its own secret
+	 * folder. The file name itself stays readable (it is also the attachment and download name).
+	 *
+	 * @since 1.7.0
+	 * @param string $name File name.
+	 * @return string 32 characters.
+	 */
+	function pgfw_secret_folder( $name ) {
+		$key = (string) get_option( 'pgfw_storage_key', '' );
+		if ( '' === $key ) {
+			add_option( 'pgfw_storage_key', wp_generate_password( 64, false ) );
+			$key = (string) get_option( 'pgfw_storage_key', '' );
+		}
+		return substr( hash_hmac( 'sha256', (string) $name, $key ), 0, 32 );
+	}
+
+	/**
 	 * Apply password protection/encryption to a rendered Dompdf document, using
 	 * wps_pgfw_get_pdf_password() to resolve which password (override or global) applies.
 	 *
