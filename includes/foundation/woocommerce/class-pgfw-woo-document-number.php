@@ -235,13 +235,13 @@ class PGFW_Woo_Document_Number {
 		$period = self::get_period_start( $timestamp );
 		if ( ! add_option( self::PERIOD_OPTION, $period, '', false ) ) {
 			$stored = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::PERIOD_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			if ( $stored === $period ) {
-				return;
+			if ( $stored === $period || ( '' !== $period && '' !== $stored && $period < $stored ) ) {
+				return; // Same period, or the reset date was moved: never go back to an earlier period.
 			}
 			$won = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $period, self::PERIOD_OPTION, $stored ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			self::flush_option_cache( self::PERIOD_OPTION );
 			// A new period after a "never" setting (stored '') keeps counting; only a real period change resets.
-			if ( ! $won || '' === $period || '' === $stored ) {
+			if ( ! $won || '' === $period || '' === $stored || ! self::is_next_period( $stored, $period ) ) {
 				return;
 			}
 			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = '0' WHERE option_name = %s", self::COUNTER_OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -254,6 +254,26 @@ class PGFW_Woo_Document_Number {
 			 */
 			do_action( 'pgfw_invoice_number_reset', $period, $stored );
 		}
+	}
+
+	/**
+	 * Whether a later period really follows the stored one, instead of being the result of a changed reset date.
+	 *
+	 * With an unchanged date every later period is a new one. After a change the counter goes on until the
+	 * stored period has lasted a full year, so numbers of the current year are not issued twice.
+	 *
+	 * @param string $stored Stored period start (Y-m-d).
+	 * @param string $period New period start (Y-m-d).
+	 * @return bool
+	 */
+	private static function is_next_period( $stored, $period ) {
+		list( $year, $month, $day ) = array_map( 'absint', explode( '-', $stored ) );
+		$expected                   = self::make_date(
+			$year,
+			min( 12, max( 1, absint( get_option( 'wpg_invoice_number_renew_month' ) ) ) ),
+			max( 1, absint( get_option( 'wpg_invoice_number_renew_date', 1 ) ) )
+		);
+		return $expected === $stored || $period >= self::make_date( $year + 1, $month, $day );
 	}
 
 	/**

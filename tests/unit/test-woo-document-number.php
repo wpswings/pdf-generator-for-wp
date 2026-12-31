@@ -104,6 +104,64 @@ class Test_PGFW_Woo_Document_Number extends PGFW_Woo_TestCase {
 	}
 
 	/**
+	 * Changing the reset date goes on counting; the next reset is a year later (#234).
+	 */
+	public function test_changing_reset_date_keeps_counter() {
+		$next = function ( $date ) {
+			return PGFW_Woo_Document_Number::next_sequence( strtotime( $date . ' 12:00:00' ) );
+		};
+		update_option( 'wpg_invoice_number_renew_month', '1' );
+		update_option( 'wpg_invoice_number_renew_date', '1' );
+		$this->assertSame( 1, $next( '2026-12-20' ) );
+		$this->assertSame( 2, $next( '2026-12-21' ) );
+
+		update_option( 'wpg_invoice_number_renew_date', '15' );
+		$this->assertSame( 3, $next( '2026-12-22' ), '1 Jan -> 15 Jan' );
+		update_option( 'wpg_invoice_number_renew_month', '12' );
+		$this->assertSame( 4, $next( '2026-12-22' ), '15 Jan -> 15 Dec, already passed this month' );
+		update_option( 'wpg_invoice_number_renew_month', '4' );
+		$this->assertSame( 5, $next( '2026-12-23' ), '15 Dec -> 15 Apr' );
+		$this->assertSame( 6, $next( '2027-04-20' ), 'less than a year after the last period began' );
+		$this->assertSame( 1, $next( '2028-04-15' ), 'normal yearly reset with the new date' );
+		$this->assertSame( 2, $next( '2028-04-16' ) );
+
+		// Changed near the end of the year: the new year still starts at 1.
+		delete_option( 'wpg_current_invoice_id' );
+		update_option( PGFW_Woo_Document_Number::PERIOD_OPTION, '2026-01-01' );
+		update_option( 'wpg_invoice_number_renew_month', '1' );
+		update_option( 'wpg_invoice_number_renew_date', '15' );
+		$this->assertSame( 1, $next( '2026-12-30' ) );
+		$this->assertSame( 2, $next( '2027-01-02' ) );
+		$this->assertSame( 1, $next( '2027-01-20' ) );
+	}
+
+	/**
+	 * A cached invoice is only used for the order it was made for, also when the number repeats (#234).
+	 */
+	public function test_cached_file_belongs_to_the_order() {
+		update_option( 'wps_wpg_invoice_name', 'invoice_id' );
+		update_option( 'wpg_generate_invoice_from_cache', 'yes' );
+		$orders = array( $this->create_order(), $this->create_order() );
+		foreach ( $orders as $order ) {
+			$order->update_meta_data( PGFW_Woo_Document_Number::META_NUMBER, 'INV-0005' );
+			$order->save();
+		}
+		$first = PGFW_Woo_Documents::generate( $orders[0], 'invoice' );
+		$this->assertTrue( PGFW_Woo_Documents::is_own_file( $orders[0], 'invoice', $first ) );
+		$this->assertFalse( PGFW_Woo_Documents::is_own_file( $orders[1], 'invoice', $first ), 'not the other customer\'s file' );
+		$hash = hash_file( 'sha256', $first );
+		$this->assertSame( $hash, hash_file( 'sha256', PGFW_Woo_Documents::generate( $orders[0], 'invoice' ) ), 'served from the cache' );
+
+		$second = PGFW_Woo_Documents::generate( wc_get_order( $orders[1]->get_id() ), 'invoice' );
+		$this->assertTrue( PGFW_Woo_Documents::is_own_file( wc_get_order( $orders[1]->get_id() ), 'invoice', $second ) );
+		if ( $first === $second ) {
+			$this->assertFalse( PGFW_Woo_Documents::is_own_file( wc_get_order( $orders[0]->get_id() ), 'invoice', $first ), 'overwritten: made again for the first order' );
+		}
+		delete_option( 'wps_wpg_invoice_name' );
+		delete_option( 'wpg_generate_invoice_from_cache' );
+	}
+
+	/**
 	 * Switching from "never" to a renew date does not reset immediately.
 	 */
 	public function test_enabling_reset_keeps_counter() {
