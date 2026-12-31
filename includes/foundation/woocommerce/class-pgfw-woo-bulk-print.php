@@ -79,7 +79,8 @@ class PGFW_Woo_Bulk_Print {
 			return $redirect_to;
 		}
 		$ids   = array_slice( array_values( array_filter( array_map( 'absint', (array) $ids ) ) ), 0, self::get_limit() );
-		$token = wp_generate_password( 20, false );
+		// Lower case: output() reads the token with sanitize_key().
+		$token = strtolower( wp_generate_password( 32, false ) );
 		set_transient(
 			self::ENDPOINT . '_' . $token,
 			array(

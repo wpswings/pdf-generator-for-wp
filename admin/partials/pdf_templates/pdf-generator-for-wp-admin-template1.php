@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return string
  */
-function return_ob_html( $post_id, $template_name = '' ) {
+function pgfw_admin_template1_html( $post_id, $template_name = '' ) {
 	require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-builder-render.php';
 	$pgfw_builder_html = pgfw_builder_maybe_render( $post_id );
 	if ( null !== $pgfw_builder_html ) {
@@ -391,7 +391,7 @@ function return_ob_html( $post_id, $template_name = '' ) {
 			$html .= '';
 		} else {
 			$html .= '<div class="pgfw-pdf-body-title">
-					' . do_shortcode( str_replace( '[WORDPRESS_PDF]', '', apply_filters( 'the_title', $post->post_title, $post->ID ) ) ) . '
+					' . /* phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter. */ do_shortcode( str_replace( '[WORDPRESS_PDF]', '', apply_filters( 'the_title', $post->post_title, $post->ID ) ) ) . '
 					</div>';
 		}
 
@@ -403,7 +403,7 @@ function return_ob_html( $post_id, $template_name = '' ) {
 		}
 			$html .= '<div>
 			
-				' . do_shortcode( str_replace( '[WORDPRESS_PDF]', '', apply_filters( 'the_content', apply_filters( 'wps_wpg_customize_template_post_content', $post->post_content, $post ) ) ) ) . '
+				' . /* phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter. */ do_shortcode( str_replace( '[WORDPRESS_PDF]', '', apply_filters( 'the_content', apply_filters( 'wps_wpg_customize_template_post_content', $post->post_content, $post ) ) ) ) . '
 		</div>';
 		// taxonomies for posts.
 		$html1 = '';
@@ -515,3 +515,5 @@ function return_ob_html( $post_id, $template_name = '' ) {
 
 	return $html;
 }
+
+return 'pgfw_admin_template1_html'; // Renderer of this template, see pgfw_get_template_renderer().

@@ -112,7 +112,13 @@ class PGFW_Form_PDF {
 			'user'         => (int) $entry['user_id'],
 		);
 
-		$html = PGFW_Smart_Tags::parse( self::get_template_html( $settings, $entry ), $context );
+		// A Builder document fills in its own smart tags; parsing its HTML again would run tags typed by the visitor.
+		$document = self::get_document( $settings['template'] );
+		$html     = $document ? self::render_document( $document, $context ) : '';
+		$paper    = '' !== $html ? self::paper( $document ) : 'A4';
+		if ( '' === $html ) {
+			$html = PGFW_Smart_Tags::parse( self::get_template_html( $settings, $entry ), $context );
+		}
 
 		/**
 		 * Filter the final HTML of a form PDF.
@@ -126,7 +132,7 @@ class PGFW_Form_PDF {
 		try {
 			$engine = pgfw_get_engine( array( 'remote' => true ) );
 			$engine->load_html( $html );
-			$engine->set_paper( (string) apply_filters( 'pgfw_form_pdf_paper', 'A4', $entry ) );
+			$engine->set_paper( apply_filters( 'pgfw_form_pdf_paper', $paper, $entry ) );
 			$engine->render();
 			if ( function_exists( 'wps_pgfw_apply_pdf_security' ) ) {
 				wps_pgfw_apply_pdf_security( $engine );
@@ -183,6 +189,7 @@ class PGFW_Form_PDF {
 		if ( 'custom' === $settings['template'] && '' !== trim( $settings['custom_html'] ) ) {
 			$html = $settings['custom_html'];
 		} elseif ( ctype_digit( (string) $settings['template'] ) ) {
+			// Document with HTML instead of a Builder template (Builder documents: see render_document()).
 			$document = get_post( (int) $settings['template'] );
 			if ( $document && class_exists( 'PGFW_Document_CPT' ) && PGFW_Document_CPT::POST_TYPE === $document->post_type ) {
 				$html = $document->post_content;
@@ -195,6 +202,69 @@ class PGFW_Form_PDF {
 			$html = (string) ob_get_clean();
 		}
 		return $html;
+	}
+
+	/**
+	 * Builder template (v2 schema) of the PDF document chosen for a form.
+	 *
+	 * @param string $template Template setting (document ID).
+	 * @return array Empty when the setting is not a document with a Builder template.
+	 */
+	public static function get_document( $template ) {
+		if ( ! ctype_digit( (string) $template ) || ! class_exists( 'PGFW_Document_CPT' ) || ! class_exists( 'PGFW_Builder_Schema' ) ) {
+			return array();
+		}
+		$post = get_post( (int) $template );
+		if ( ! $post || PGFW_Document_CPT::POST_TYPE !== $post->post_type || 'trash' === $post->post_status ) {
+			return array();
+		}
+		$document = json_decode( (string) get_post_meta( $post->ID, PGFW_Document_CPT::META_TEMPLATE, true ), true );
+		return is_array( $document ) && true === PGFW_Builder_Schema::validate( $document ) ? $document : array();
+	}
+
+	/**
+	 * HTML of a Builder document for a form entry.
+	 *
+	 * @param array $document Builder document.
+	 * @param array $context  Smart tag context.
+	 * @return string
+	 */
+	private static function render_document( array $document, array $context ) {
+		require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-builder-render.php';
+		return pgfw_builder_render_pages( PGFW_Builder_Schema::to_v1( $document ), $context, PGFW_Builder_Schema::sanitize( $document )['page'] );
+	}
+
+	/**
+	 * Paper of a Builder document: its canvas size in points (96 px = 72 pt).
+	 *
+	 * @param array $document Builder document.
+	 * @return array
+	 */
+	private static function paper( array $document ) {
+		$page = PGFW_Builder_Schema::sanitize( $document )['page'];
+		return array( 0, 0, $page['width'] * 0.75, $page['height'] * 0.75 );
+	}
+
+	/**
+	 * Placeholders of a Builder document as text, for the field mapper.
+	 *
+	 * @param array $document Builder document.
+	 * @return string
+	 */
+	public static function document_text( array $document ) {
+		$text = '';
+		foreach ( PGFW_Builder_Schema::to_v1( $document )['pages'] as $page ) {
+			foreach ( $page['blocks'] as $block ) {
+				$text .= $block['label'] . ' ' . ( 'signature' === $block['type'] ? '' : $block['content'] ) . "\n";
+				if ( 'signature' === $block['type'] && 'field' === $block['source'] ) {
+					$text .= $block['label'] . ' {{' . $block['meta_key'] . "}}\n";
+				}
+				foreach ( isset( $block['conditions']['rules'] ) ? (array) $block['conditions']['rules'] : array() as $rule ) {
+					$text .= '{{' . $rule['field'] . "}}\n";
+				}
+			}
+		}
+		return $text;
 	}
 
 	/**

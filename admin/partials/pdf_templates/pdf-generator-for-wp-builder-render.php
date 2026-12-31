@@ -47,10 +47,31 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			return null;
 		}
 
-		$pgfw_size = function_exists( 'wps_pgfw_get_pdf_page_size_px' ) ? wps_pgfw_get_pdf_page_size_px() : array(
-			'width'  => 794,
-			'height' => 1123,
-		);
+		return pgfw_builder_render_pages( $pgfw_layout, array( 'post' => $post ) );
+	}
+
+	/**
+	 * Render the pages of a builder layout.
+	 *
+	 * @param array $pgfw_layout Layout (v1 shape: pages, background_color, watermark).
+	 * @param array $context     What the PDF is made for: 'post' (WP_Post or null) and/or 'form_entry',
+	 *                           'form_adapter', 'user'. Conditions, smart tags and signatures read from it.
+	 * @param array $pgfw_size   Page size in px (default: the size from the Body settings).
+	 * @return string HTML ('' when the layout has no blocks).
+	 */
+	function pgfw_builder_render_pages( $pgfw_layout, array $context, array $pgfw_size = array() ) {
+		$post       = isset( $context['post'] ) ? get_post( $context['post'] ) : null;
+		$pgfw_pages = pgfw_builder_normalize_pages( $pgfw_layout );
+		if ( empty( $pgfw_pages ) ) {
+			return '';
+		}
+
+		if ( empty( $pgfw_size['width'] ) || empty( $pgfw_size['height'] ) ) {
+			$pgfw_size = function_exists( 'wps_pgfw_get_pdf_page_size_px' ) ? wps_pgfw_get_pdf_page_size_px() : array(
+				'width'  => 794,
+				'height' => 1123,
+			);
+		}
 		// Shave a couple of px off as a rounding safety margin: dompdf's own
 		// pagination has a known quirk where absolutely-positioned content whose
 		// container is even fractionally taller than the real printable area gets
@@ -91,10 +112,10 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			}
 
 			foreach ( $pgfw_blocks as $pgfw_block ) {
-				if ( class_exists( 'PGFW_Builder_Conditions' ) && ! PGFW_Builder_Conditions::is_visible( (array) $pgfw_block, array( 'post' => $post ) ) ) {
+				if ( class_exists( 'PGFW_Builder_Conditions' ) && ! PGFW_Builder_Conditions::is_visible( (array) $pgfw_block, $context ) ) {
 					continue;
 				}
-				$html .= pgfw_builder_render_block( $pgfw_block, $post );
+				$html .= pgfw_builder_render_block( $pgfw_block, $post, $context );
 			}
 
 			$html .= '</div>';
@@ -232,11 +253,13 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 	/**
 	 * Render a single builder block as absolutely-positioned HTML.
 	 *
-	 * @param array   $block Sanitized block definition (see PDF-BUILDER.md).
-	 * @param WP_Post $post  Post this PDF is being generated for.
+	 * @param array        $block   Sanitized block definition (see PDF-BUILDER.md).
+	 * @param WP_Post|null $post    Post this PDF is being generated for.
+	 * @param array        $context Smart tag context (default: the post).
 	 * @return string
 	 */
-	function pgfw_builder_render_block( $block, $post ) {
+	function pgfw_builder_render_block( $block, $post, array $context = array() ) {
+		$context = $context ? $context : array( 'post' => $post );
 		$type = isset( $block['type'] ) ? $block['type'] : 'text';
 		$x    = isset( $block['x'] ) ? (int) $block['x'] : 0;
 		$y    = isset( $block['y'] ) ? (int) $block['y'] : 0;
@@ -264,7 +287,7 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		}
 
 		if ( 'signature' === $type && class_exists( 'PGFW_Builder_Fields' ) ) {
-			return PGFW_Builder_Fields::render_signature( $block, $post, $box_style );
+			return PGFW_Builder_Fields::render_signature( $block, $post, $box_style, $context );
 		}
 
 		if ( 'image' === $type ) {
@@ -295,14 +318,14 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		);
 
 		if ( 'field' === $type && class_exists( 'PGFW_Builder_Fields' ) ) {
-			return PGFW_Builder_Fields::render_field( $block, $post, $text_style, PGFW_Builder_Fields::engine_supports_acroform() );
+			return PGFW_Builder_Fields::render_field( $block, $post, $text_style, PGFW_Builder_Fields::engine_supports_acroform(), $context );
 		}
 
 		$label = ! empty( $block['label'] ) ? esc_html( $block['label'] ) : '';
 
 		if ( 'meta' === $type ) {
 			$meta_key = isset( $block['meta_key'] ) ? $block['meta_key'] : '';
-			$value    = $meta_key ? get_post_meta( $post->ID, $meta_key, true ) : '';
+			$value    = $meta_key && $post ? get_post_meta( $post->ID, $meta_key, true ) : '';
 			if ( is_array( $value ) || is_object( $value ) ) {
 				$value = '';
 			}
@@ -313,7 +336,7 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		}
 
 		// Text block.
-		$value = pgfw_builder_resolve_text_source( $block, $post );
+		$value = pgfw_builder_resolve_text_source( $block, $post, $context );
 		if ( '' === $value && ! $bg && ! $bw ) {
 			return '';
 		}
@@ -323,12 +346,16 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 	/**
 	 * Resolve a text block's display value based on its `source`.
 	 *
-	 * @param array   $block Block definition.
-	 * @param WP_Post $post  Post this PDF is being generated for.
+	 * @param array        $block   Block definition.
+	 * @param WP_Post|null $post    Post this PDF is being generated for.
+	 * @param array        $context Smart tag context (default: the post).
 	 * @return string HTML-safe string ready to echo.
 	 */
-	function pgfw_builder_resolve_text_source( $block, $post ) {
+	function pgfw_builder_resolve_text_source( $block, $post, array $context = array() ) {
 		$source = isset( $block['source'] ) ? $block['source'] : 'static';
+		if ( ! $post && 0 === strpos( $source, 'post_' ) ) {
+			return ''; // Post data in a PDF that is not made from a post (e.g. a form entry).
+		}
 
 		switch ( $source ) {
 			case 'post_title':
@@ -345,7 +372,7 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 			default:
 				$content = isset( $block['content'] ) ? (string) $block['content'] : '';
 				if ( class_exists( 'PGFW_Smart_Tags' ) ) {
-					$content = PGFW_Smart_Tags::parse( $content, array( 'post' => $post ) );
+					$content = PGFW_Smart_Tags::parse( $content, $context ? $context : array( 'post' => $post ) );
 				}
 				return wp_kses_post( $content );
 		}
@@ -362,7 +389,7 @@ if ( ! function_exists( 'pgfw_builder_maybe_render' ) ) {
 		$source = isset( $block['source'] ) ? $block['source'] : 'static';
 
 		if ( 'featured_image' === $source ) {
-			$url = get_the_post_thumbnail_url( $post, 'large' );
+			$url = $post ? get_the_post_thumbnail_url( $post, 'large' ) : '';
 			return $url ? $url : '';
 		}
 

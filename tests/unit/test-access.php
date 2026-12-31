@@ -79,6 +79,7 @@ class Test_PGFW_Access extends WP_UnitTestCase {
 	 * @param int    $user_id    User.
 	 * @param int    $product_id Product.
 	 * @param string $status     wps_subscription_status.
+	 * @return int Subscription ID.
 	 */
 	private function give_subscription( $user_id, $product_id, $status = 'active' ) {
 		$sub = self::factory()->post->create(
@@ -91,6 +92,7 @@ class Test_PGFW_Access extends WP_UnitTestCase {
 		update_post_meta( $sub, 'product_id', $product_id );
 		update_post_meta( $sub, 'wps_subscription_status', $status );
 		PGFW_Access_Providers::flush();
+		return $sub;
 	}
 
 	/**
@@ -265,6 +267,138 @@ class Test_PGFW_Access extends WP_UnitTestCase {
 		wp_set_current_user( $member );
 		$this->assertSame( '<a class="btn">PDF</a>', apply_filters( 'pgfw_pdf_download_button_filter', '<a class="btn">PDF</a>', $post ) );
 		$this->assertStringContainsString( 'pgfw-secure-viewer-frame', do_shortcode( '[pgfw_secure_pdf post="' . $post . '"]' ) );
+	}
+
+	/**
+	 * Signed links stop working when the subscription ends, also links not bound to a user (#226).
+	 */
+	public function test_signed_links_check_access() {
+		$product = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$post    = self::factory()->post->create( array( 'post_title' => 'Members guide' ) );
+		$member  = self::factory()->user->create();
+		$this->enable(
+			array(
+				'mode'          => 'restricted',
+				'subscriptions' => array( $product ),
+			)
+		);
+		$dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'pgfw-access-test/';
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . 'guide.pdf', '%PDF-1.4' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$file  = PGFW_Generated_Files::add(
+			array(
+				'path'        => $dir . 'guide.pdf',
+				'object_type' => 'post',
+				'object_id'   => $post,
+			)
+		);
+		$links = array(
+			array(
+				'type' => 'file',
+				'id'   => $file,
+				'mode' => 'download',
+			),
+			array(
+				'type' => 'post',
+				'id'   => $post,
+				'mode' => 'raw',
+			),
+		);
+		$open  = function ( $link ) {
+			ob_start();
+			$result = PGFW_Secure_Viewer::deliver( $link );
+			ob_end_clean();
+			return $result;
+		};
+
+		foreach ( $links as $link ) {
+			$this->assertSame( 'pgfw_link_access', $open( $link )->get_error_code(), 'guest' );
+			$this->assertSame( 403, $open( $link )->get_error_data()['status'] );
+		}
+
+		$sub = $this->give_subscription( $member, $product );
+		wp_set_current_user( $member );
+		$this->assertTrue( $open( $links[0] ) );
+		$this->assertTrue( apply_filters( 'pgfw_signed_link_allowed', true, $links[1] ) );
+
+		update_post_meta( $sub, 'wps_subscription_status', 'cancelled' );
+		PGFW_Access_Providers::flush();
+		foreach ( $links as $link ) {
+			$this->assertSame( 'pgfw_link_access', $open( $link )->get_error_code(), 'subscription ended' );
+		}
+
+		// The viewer page itself is refused too.
+		$_GET[ PGFW_Signed_Links::QUERY_VAR ] = PGFW_Signed_Links::create_token( 'post', $post, array( 'mode' => 'viewer' ) );
+		$die                                  = function () {
+			return function ( $message, $title, $args ) {
+				throw new Exception( $args['response'] . '|' . $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			};
+		};
+		add_filter( 'wp_die_handler', $die );
+		try {
+			PGFW_Secure_Viewer::maybe_handle();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( Exception $e ) {
+			$this->assertStringStartsWith( '403|', $e->getMessage() );
+		}
+		remove_filter( 'wp_die_handler', $die );
+		unset( $_GET[ PGFW_Signed_Links::QUERY_VAR ] );
+
+		// Rules off: links work as before.
+		delete_option( PGFW_Access::OPTION );
+		wp_set_current_user( 0 );
+		$this->assertTrue( $open( $links[0] ) );
+		unlink( $dir . 'guide.pdf' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+	}
+
+	/**
+	 * "Email me this PDF" follows the member access rule and the lead gate (#225).
+	 */
+	public function test_email_pdf_is_guarded() {
+		$post = self::factory()->post->create();
+		$die  = function () {
+			return function ( $message, $title, $args ) {
+				throw new Exception( ( isset( $args['response'] ) ? $args['response'] : 200 ) . '|' . $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			};
+		};
+		add_filter( 'wp_die_handler', $die );
+		$common = new Pdf_Generator_For_Wp_Common( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		$submit = function () use ( $post, $common ) {
+			$_POST    = array(
+				'nonce'   => wp_create_nonce( 'pgfw_common_nonce' ),
+				'email'   => 'not-an-email',
+				'post_id' => (string) $post,
+			);
+			$_REQUEST = $_POST;
+			ob_start();
+			try {
+				$common->wps_pgfw_generate_pdf_single_and_mail();
+			} catch ( Exception $e ) {
+				return $e->getMessage();
+			} finally {
+				ob_end_clean();
+			}
+			return '';
+		};
+
+		$this->enable( array( 'mode' => 'logged_in' ) );
+		$this->assertStringContainsString( 'members only', $submit() );
+		$this->assertStringStartsWith( '403|', $submit() );
+		wp_set_current_user( self::factory()->user->create() );
+		$this->assertStringStartsWith( '200|', $submit(), 'Members get past the guard.' );
+
+		// Lead gate.
+		wp_set_current_user( 0 );
+		delete_option( PGFW_Access::OPTION );
+		add_filter( 'pgfw_lead_gate_required', '__return_true', 99 );
+		$this->assertStringContainsString( 'leave your details', $submit() );
+		$this->assertStringStartsWith( '403|', $submit() );
+		remove_filter( 'pgfw_lead_gate_required', '__return_true', 99 );
+		$this->assertStringStartsWith( '200|', $submit() );
+
+		remove_filter( 'wp_die_handler', $die );
+		$_POST    = array();
+		$_REQUEST = array();
 	}
 
 	/**

@@ -14,7 +14,7 @@
 	// by post type. Starts from whatever was saved, and edits only persist when
 	// "Save Layout" is clicked.
 	var layoutsByType = {};
-	Object.keys(data.post_types || {}).forEach(function (postType) {
+	Object.keys(data.post_types || {}).concat(Object.keys(data.form_documents || {})).forEach(function (postType) {
 		var saved = (data.layouts && data.layouts[postType]) || {};
 		var savedPages = saved.pages;
 		layoutsByType[postType] = {
@@ -840,6 +840,14 @@
 
 	function saveLayout() {
 		var $status = $('#pgfw-pdf-builder-status');
+		var savedType = currentPostType;
+		var title = '';
+		if (savedType === 'form_new') {
+			title = window.prompt(param.i18n.form_name || 'Name of the form document:', '');
+			if (title === null) {
+				return;
+			}
+		}
 		$status.text('...');
 
 		var layout = currentLayout();
@@ -847,14 +855,26 @@
 		$.post(param.ajaxurl, {
 			action: 'pgfw_save_pdf_builder_layout',
 			nonce: param.nonce,
-			post_type: currentPostType,
+			post_type: savedType,
+			title: title,
 			enable: $('#pgfw-pdf-builder-enable').is(':checked') ? 'yes' : 'no',
 			pages: JSON.stringify(currentPages()),
 			background_color: layout.background_color || '',
 			watermark: JSON.stringify(layout.watermark)
 		}).done(function (response) {
 			if (response && response.success) {
-				$status.text(param.i18n.saved || 'Layout saved.');
+				$status.text((response.data && response.data.message) || param.i18n.saved || 'Layout saved.');
+				if (savedType === 'form_new' && response.data && response.data.document_id) {
+					// Go on editing the saved document; "New form document" starts empty again.
+					var key = 'form_' + response.data.document_id;
+					layoutsByType[key] = layoutsByType.form_new;
+					delete layoutsByType.form_new;
+					$('#pgfw-pdf-builder-post-type option[value="form_new"]').after($('<option>').val(key).text(response.data.title));
+					if (currentPostType === 'form_new') {
+						currentPostType = key;
+						$('#pgfw-pdf-builder-post-type').val(key);
+					}
+				}
 			} else {
 				$status.text(param.i18n.save_error || 'Could not save the layout. Please try again.');
 			}

@@ -566,6 +566,14 @@ a.pgfw-single-pdf-download-a.pgfw-single-pdf-download-button--image-only {
     bottom: 0;
     z-index: 9999999;
     display: none;
+    /* Block themes limit the width of everything in the content. */
+    max-width: none !important;
+    margin: 0 !important;
+}
+
+#single-pdf-download input {
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 #single-pdf-download.wps-pdf_email--show {

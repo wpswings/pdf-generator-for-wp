@@ -122,6 +122,25 @@ class Test_PGFW_Layout extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Downloads ( stream() ) have the same bookmarks as saved files (#237).
+	 */
+	public function test_bookmarks_in_downloads() {
+		$this->settings( array( 'pgfw_bookmarks_enable' => 'yes' ) );
+		PGFW_Events::push( array( 'source' => 'post' ) );
+		foreach ( array( 0, 1 ) as $compress ) {
+			$engine = new PGFW_Engine_Dompdf();
+			$engine->load_html( $this->doc() );
+			$engine->render();
+			ob_start();
+			$engine->stream( 'My guide.pdf', array( 'compress' => $compress ) );
+			$pdf = (string) ob_get_clean();
+			$this->assertStringStartsWith( '%PDF', $pdf );
+			$this->assertStringContainsString( '/Type /Outlines', $pdf );
+			$this->assertStringContainsString( PGFW_PDF_Outline::text( 'Deep detail' ), $pdf );
+		}
+	}
+
+	/**
 	 * The dynamic watermark stays on every page when a table of contents is added (#238).
 	 */
 	public function test_toc_keeps_watermark() {

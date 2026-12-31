@@ -55,44 +55,45 @@ if ( $pgfw_save_check_flag ) {
 }
 ?>
 
-<script type="application/json" id="pgfw-tabs-data"><?php echo wp_json_encode( $pgfw_settings_data ); ?></script>
+<script type="application/json" id="pgfw-tabs-data"><?php echo wp_json_encode( isset( $pgfw_settings_data ) ? $pgfw_settings_data : null ); ?></script>
 <nav class="wps-navbar">
 	<ul class="wps-navbar__items">
 		<?php
 		if ( is_array( $pgfw_default_tabs ) && ! empty( $pgfw_default_tabs ) ) {
-				foreach ( $pgfw_default_tabs as $pgfw_tab_key => $pgfw_default_tabs ) {
+			foreach ( $pgfw_default_tabs as $pgfw_tab_key => $pgfw_default_tabs ) {
 
-					$pgfw_tab_classes = 'wps-link ';
+				$pgfw_tab_classes = 'wps-link ';
 
-					$pgfw_tab_classe_pro = '';
-					if ( ! empty( $pgfw_active_tab ) && $pgfw_active_tab === $pgfw_tab_key ) {
+				$pgfw_tab_classe_pro = '';
+				if ( ! empty( $pgfw_active_tab ) && $pgfw_active_tab === $pgfw_tab_key ) {
+					$pgfw_tab_classes .= 'active';
+				} elseif ( ! empty( $pgfw_active_tab ) && in_array( $pgfw_active_tab, array( 'pdf-generator-for-wp-header', 'pdf-generator-for-wp-body', 'pdf-generator-for-wp-footer', 'pdf-generator-for-wp-pdf-icon-setting' ), true ) ) {
+					if ( 'pdf-generator-for-wp-pdf-setting' === $pgfw_tab_key ) {
 						$pgfw_tab_classes .= 'active';
-					} elseif ( ! empty( $pgfw_active_tab ) && in_array( $pgfw_active_tab, array( 'pdf-generator-for-wp-header', 'pdf-generator-for-wp-body', 'pdf-generator-for-wp-footer', 'pdf-generator-for-wp-pdf-icon-setting' ), true ) ) {
-						if ( 'pdf-generator-for-wp-pdf-setting' === $pgfw_tab_key ) {
-							$pgfw_tab_classes .= 'active';
-						}
-					} elseif ( ! empty( $pgfw_active_tab ) && in_array( $pgfw_active_tab, array( 'pdf-generator-for-wp-cover-page-setting', 'pdf-generator-for-wp-internal-page-setting' ), true ) ) {
-						if ( 'pdf-generator-for-wp-layout-settings' === $pgfw_tab_key ) {
-							$pgfw_tab_classes .= 'active';
+					}
+				} elseif ( ! empty( $pgfw_active_tab ) && in_array( $pgfw_active_tab, array( 'pdf-generator-for-wp-cover-page-setting', 'pdf-generator-for-wp-internal-page-setting' ), true ) ) {
+					if ( 'pdf-generator-for-wp-layout-settings' === $pgfw_tab_key ) {
+						$pgfw_tab_classes .= 'active';
 
-						}
 					}
-					if ( 'Taxonomy Settings' == $pgfw_default_tabs['title'] || 'Layout Settings' == $pgfw_default_tabs['title'] || 'PDF Logs' == $pgfw_default_tabs['title'] || 'Invoice settings' == $pgfw_default_tabs['title'] || 'Invoice page settings' == $pgfw_default_tabs['title'] ) {
-						if ( ! $wps_wpg_is_pro_active ) {
-							$pgfw_tab_classe_pro .= 'wps_pgfw_pro_tag_lable_main';
-						}
+				}
+				if ( 'Taxonomy Settings' == $pgfw_default_tabs['title'] || 'Layout Settings' == $pgfw_default_tabs['title'] || 'PDF Logs' == $pgfw_default_tabs['title'] || 'Invoice settings' == $pgfw_default_tabs['title'] || 'Invoice page settings' == $pgfw_default_tabs['title'] ) {
+					if ( ! $wps_wpg_is_pro_active ) {
+						$pgfw_tab_classe_pro .= 'wps_pgfw_pro_tag_lable_main';
 					}
-					?>
+				}
+				?>
 					<li class="<?php echo esc_attr( $pgfw_tab_classe_pro ); ?>">
 						<a id="<?php echo esc_attr( $pgfw_tab_key ); ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=pdf_generator_for_wp_menu' ) . '&pgfw_tab=' . esc_attr( $pgfw_tab_key ) ); ?>" class="<?php echo esc_attr( $pgfw_tab_classes ); ?>"><?php echo esc_html( $pgfw_default_tabs['title'] ); ?></a>
 					</li>
 					<?php
-				}
 			}
-			?>
+		}
+		?>
 		</ul>
 	</nav>
 	<?php
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 		$plugin_admin = new Pdf_Generator_For_Wp_Admin( 'pdf-generator-for-wp', '1.0.7' );
 		$count        = $plugin_admin->wps_wpg_get_count( 'settings' );
 		$key3 = get_option( 'wps_wpg_activated_timestamp' );
@@ -109,6 +110,7 @@ if ( $pgfw_save_check_flag ) {
 				});
 			}
 			triggerError();';
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 			wp_register_script( 'wps_wpg_incompatible_css', false, array(), $this->version, 'all' );
 			wp_enqueue_script( 'wps_wpg_incompatible_css' );
 			wp_add_inline_script( 'wps_wpg_incompatible_css', $global_custom_css );

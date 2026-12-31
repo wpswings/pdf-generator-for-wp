@@ -117,6 +117,8 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 							'type'        => 'integer',
 							'description' => __( 'Admins only: documents of this user.', 'pdf-generator-for-wp' ),
 						),
+						'share'     => $this->share_arg(),
+						'share_ttl' => $this->share_ttl_arg(),
 					),
 				),
 				'schema' => array( $this, 'get_public_item_schema' ),
@@ -157,6 +159,11 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Longest life of a share link, in minutes (7 days).
+	 */
+	const MAX_SHARE_TTL = 10080;
+
+	/**
 	 * Share argument.
 	 *
 	 * @return array
@@ -178,7 +185,7 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 		return array(
 			'type'        => 'integer',
 			'minimum'     => 1,
-			'maximum'     => 10080,
+			'maximum'     => self::MAX_SHARE_TTL,
 			'default'     => 60,
 			'description' => __( 'Minutes the signed link stays valid.', 'pdf-generator-for-wp' ),
 		);
@@ -232,6 +239,10 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 		if ( get_current_user_id() !== (int) $row['owner_id'] && ! current_user_can( 'manage_options' ) ) {
 			// Same answer as a missing document, so IDs of others cannot be probed.
 			return new WP_Error( 'pgfw_document_not_found', __( 'Document not found.', 'pdf-generator-for-wp' ), array( 'status' => 404 ) );
+		}
+		// Expired: gone, even before the daily clean-up removes the file. It can still be deleted.
+		if ( WP_REST_Server::DELETABLE !== $request->get_method() && PGFW_Generated_Files::is_expired( $row ) ) {
+			return new WP_Error( 'pgfw_document_expired', __( 'This document has expired.', 'pdf-generator-for-wp' ), array( 'status' => 410 ) );
 		}
 		return true;
 	}
@@ -307,9 +318,10 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 	 */
 	public function get_items( $request ) {
 		$query = array(
-			'page'     => (int) $request['page'],
-			'per_page' => (int) $request['per_page'],
-			'owner_id' => get_current_user_id(),
+			'page'         => (int) $request['page'],
+			'per_page'     => (int) $request['per_page'],
+			'owner_id'     => get_current_user_id(),
+			'hide_expired' => true,
 		);
 		if ( current_user_can( 'manage_options' ) ) {
 			$query['owner_id'] = $request['author'] ? (int) $request['author'] : null;
@@ -452,13 +464,17 @@ class PGFW_REST_V2_Controller extends WP_REST_Controller {
 			'exists'       => is_readable( $row['path'] ),
 			'download_url' => rest_url( $this->namespace . '/' . $this->rest_base . '/' . $id . '/download' ),
 		);
-		if ( ! empty( $request['share'] ) && class_exists( 'PGFW_Signed_Links' ) ) {
+		if ( ! empty( $request['share'] ) && class_exists( 'PGFW_Signed_Links' ) && ! PGFW_Generated_Files::is_expired( $row ) ) {
+			$ttl = min( self::MAX_SHARE_TTL, max( 1, (int) $request['share_ttl'] ) ) * MINUTE_IN_SECONDS;
+			if ( $row['expires_at'] ) {
+				$ttl = min( $ttl, max( 1, (int) strtotime( $row['expires_at'] . ' UTC' ) - time() ) ); // Not longer than the file.
+			}
 			$data['share_url'] = PGFW_Signed_Links::url(
 				'file',
 				$id,
 				array(
 					'mode' => 'download',
-					'ttl'  => max( 1, (int) $request['share_ttl'] ) * MINUTE_IN_SECONDS,
+					'ttl'  => $ttl,
 					'user' => 0,
 					'ip'   => false,
 				)

@@ -41,6 +41,13 @@ $pgfw_builder_data = $pgfw_plugin_admin->pgfw_admin_pdf_builder_data();
 					<?php foreach ( $pgfw_builder_data['post_types'] as $pgfw_post_type_key => $pgfw_post_type_label ) { ?>
 						<option value="<?php echo esc_attr( $pgfw_post_type_key ); ?>"><?php echo esc_html( $pgfw_post_type_label ); ?></option>
 					<?php } ?>
+					<?php if ( $pgfw_builder_data['form_documents'] ) { ?>
+						<optgroup label="<?php esc_attr_e( 'Form PDFs', 'pdf-generator-for-wp' ); ?>">
+							<?php foreach ( $pgfw_builder_data['form_documents'] as $pgfw_form_key => $pgfw_form_label ) { ?>
+								<option value="<?php echo esc_attr( $pgfw_form_key ); ?>"><?php echo esc_html( $pgfw_form_label ); ?></option>
+							<?php } ?>
+						</optgroup>
+					<?php } ?>
 				</select>
 			</label>
 

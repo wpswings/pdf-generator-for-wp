@@ -344,6 +344,7 @@ class PGFW_AI_Summary {
 				$prompt,
 				array(
 					'feature'     => 'summary',
+					'required'    => 'tldr',
 					'object_type' => 'post',
 					'object_id'   => $post->ID,
 				)

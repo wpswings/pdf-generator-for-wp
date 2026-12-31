@@ -72,43 +72,67 @@ class PGFW_AI_Translate {
 	 * @return array
 	 */
 	public static function languages() {
+		$languages = array(
+			'en'    => 'English',
+			'fr'    => 'French',
+			'de'    => 'German',
+			'es'    => 'Spanish',
+			'it'    => 'Italian',
+			'pt'    => 'Portuguese',
+			'nl'    => 'Dutch',
+			'pl'    => 'Polish',
+			'sv'    => 'Swedish',
+			'da'    => 'Danish',
+			'fi'    => 'Finnish',
+			'cs'    => 'Czech',
+			'ro'    => 'Romanian',
+			'hu'    => 'Hungarian',
+			'el'    => 'Greek',
+			'tr'    => 'Turkish',
+			'ru'    => 'Russian',
+			'uk'    => 'Ukrainian',
+			'ar'    => 'Arabic',
+			'he'    => 'Hebrew',
+			'hi'    => 'Hindi',
+			'id'    => 'Indonesian',
+			'vi'    => 'Vietnamese',
+			'ja'    => 'Japanese',
+			'ko'    => 'Korean',
+			'zh-cn' => 'Chinese (Simplified)',
+		);
+		$languages = array_diff_key( $languages, array_flip( self::unsupported_languages() ) );
+
 		/**
-		 * Filter the languages offered for AI translation.
+		 * Filter the languages offered for AI translation (after the ones the PDF engine cannot show are removed).
 		 *
 		 * @since 1.7.0
 		 * @param array $languages Code => English name.
 		 */
-		return (array) apply_filters(
-			'pgfw_ai_translate_languages',
-			array(
-				'en'    => 'English',
-				'fr'    => 'French',
-				'de'    => 'German',
-				'es'    => 'Spanish',
-				'it'    => 'Italian',
-				'pt'    => 'Portuguese',
-				'nl'    => 'Dutch',
-				'pl'    => 'Polish',
-				'sv'    => 'Swedish',
-				'da'    => 'Danish',
-				'fi'    => 'Finnish',
-				'cs'    => 'Czech',
-				'ro'    => 'Romanian',
-				'hu'    => 'Hungarian',
-				'el'    => 'Greek',
-				'tr'    => 'Turkish',
-				'ru'    => 'Russian',
-				'uk'    => 'Ukrainian',
-				'ar'    => 'Arabic',
-				'he'    => 'Hebrew',
-				'hi'    => 'Hindi',
-				'id'    => 'Indonesian',
-				'vi'    => 'Vietnamese',
-				'ja'    => 'Japanese',
-				'ko'    => 'Korean',
-				'zh-cn' => 'Chinese (Simplified)',
-			)
-		);
+		return (array) apply_filters( 'pgfw_ai_translate_languages', $languages );
+	}
+
+	/**
+	 * Languages the active PDF engine cannot show with the bundled DejaVu font. Chinese, Japanese, Korean and
+	 * Hindi have no letters in the font; Arabic and Hebrew need right-to-left text, which only mPDF (Pro) can lay out.
+	 *
+	 * @return string[] Codes.
+	 */
+	public static function unsupported_languages() {
+		$engine = class_exists( 'PGFW_Engines' ) ? PGFW_Engines::get_active_name() : 'dompdf';
+		$codes  = array( 'hi', 'ja', 'ko', 'zh-cn' );
+		if ( 'mpdf' !== $engine ) {
+			array_unshift( $codes, 'ar', 'he' );
+		}
+
+		/**
+		 * Filter the languages not offered because the PDF would be unreadable. Remove a code when your
+		 * translation template (theme/pdf-generator-for-wp/ai/translation.php) uses a font that supports it.
+		 *
+		 * @since 1.7.0
+		 * @param string[] $codes  Language codes.
+		 * @param string   $engine Active PDF engine.
+		 */
+		return (array) apply_filters( 'pgfw_ai_translate_unsupported_languages', $codes, $engine );
 	}
 
 	/**
@@ -482,6 +506,7 @@ class PGFW_AI_Translate {
 					$prompt,
 					array(
 						'feature'     => 'translate',
+						'required'    => '' !== $part ? 'html' : '',
 						'object_type' => 'post',
 						'object_id'   => $post->ID,
 						'max_tokens'  => max( 2000, (int) ceil( strlen( $part ) / 2 ) + 1000 ),
