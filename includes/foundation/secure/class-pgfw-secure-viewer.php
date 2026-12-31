@@ -51,6 +51,10 @@ class PGFW_Secure_Viewer {
 		if ( is_wp_error( $payload ) ) {
 			self::error( $payload );
 		}
+		$allowed = self::allowed( $payload );
+		if ( is_wp_error( $allowed ) ) {
+			self::error( $allowed );
+		}
 		if ( 'viewer' === $payload['mode'] ) {
 			nocache_headers();
 			header( 'X-Robots-Tag: noindex, nofollow' );
@@ -63,6 +67,23 @@ class PGFW_Secure_Viewer {
 			self::error( $result );
 		}
 		exit;
+	}
+
+	/**
+	 * Whether the visitor may still open the target of a valid link.
+	 *
+	 * @param array $payload Verified payload.
+	 * @return true|WP_Error
+	 */
+	private static function allowed( array $payload ) {
+		/**
+		 * Filter whether a valid signed link may be opened by the current visitor (checked on every request).
+		 *
+		 * @since 1.7.0
+		 * @param true|WP_Error $allowed Allowed.
+		 * @param array         $payload Verified link payload: type, id, mode, expires, user, ip.
+		 */
+		return apply_filters( 'pgfw_signed_link_allowed', true, $payload );
 	}
 
 	/**
@@ -83,7 +104,11 @@ class PGFW_Secure_Viewer {
 	 * @return true|WP_Error
 	 */
 	public static function deliver( array $payload ) {
-		$inline = 'download' !== $payload['mode'];
+		$inline  = 'download' !== $payload['mode'];
+		$allowed = self::allowed( $payload );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
 
 		/**
 		 * Fires before a PDF is delivered through a signed link.
