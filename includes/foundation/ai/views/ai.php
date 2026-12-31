@@ -197,7 +197,7 @@ $pgfw_ai_used = $pgfw_ai_usage['input'] + $pgfw_ai_usage['output'];
 						<label style="display:block;"><input type="checkbox" name="pgfw_ai_translate[languages][]" value="<?php echo esc_attr( $pgfw_ai_code ); ?>" <?php checked( in_array( $pgfw_ai_code, $pgfw_ai_tr['languages'], true ) ); ?>> <?php echo esc_html( $pgfw_ai_name ); ?></label>
 					<?php endforeach; ?>
 					</div>
-					<p class="description"><?php esc_html_e( 'The article\'s own language is not offered. PDFs use the DejaVu font: Hindi, Japanese, Korean and Chinese need a PDF font that supports them.', 'pdf-generator-for-wp' ); ?></p>
+					<p class="description"><?php esc_html_e( 'The article\'s own language is not offered. Hindi, Japanese, Korean and Chinese are not listed because the PDF font cannot show them; Arabic and Hebrew need the mPDF engine (Pro).', 'pdf-generator-for-wp' ); ?></p>
 				</td>
 			</tr>
 			<tr>

@@ -41,6 +41,8 @@ class Test_PGFW_AI_Translate extends WP_UnitTestCase {
 		);
 		PGFW_AI_Client::clear_cache();
 		PGFW_AI_Key_Store::set( 'openai', 'sk-test' );
+		// Dompdf cannot show Arabic; the tests use it as their right-to-left language.
+		add_filter( 'pgfw_ai_translate_unsupported_languages', '__return_empty_array' );
 		PGFW_AI_Translate::save(
 			array(
 				'enabled'   => 1,
@@ -305,5 +307,29 @@ class Test_PGFW_AI_Translate extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Download PDF in', $html );
 		$this->assertTrue( wp_script_is( 'pgfw-ai-translate', 'enqueued' ) );
 		$this->assertStringContainsString( 'pgfw-ai-translate', do_shortcode( '[pgfw_ai_translate id="' . $this->post . '"]' ) );
+	}
+
+	/**
+	 * Only languages the PDF engine can show are offered (#240).
+	 */
+	public function test_unreadable_languages_are_not_offered() {
+		$this->assertArrayHasKey( 'ar', PGFW_AI_Translate::offered( $this->post ) );
+		remove_filter( 'pgfw_ai_translate_unsupported_languages', '__return_empty_array' );
+		foreach ( array( 'ar', 'he', 'hi', 'ja', 'ko', 'zh-cn' ) as $code ) {
+			$this->assertArrayNotHasKey( $code, PGFW_AI_Translate::languages(), $code );
+		}
+		foreach ( array( 'en', 'fr', 'el', 'ru', 'uk', 'vi', 'tr', 'pl' ) as $code ) {
+			$this->assertArrayHasKey( $code, PGFW_AI_Translate::languages(), $code );
+		}
+		$this->assertArrayNotHasKey( 'ar', PGFW_AI_Translate::offered( $this->post ), 'saved earlier, not shown any more' );
+
+		// A site with its own font template can bring a language back.
+		$allow = function ( $codes ) {
+			return array_diff( $codes, array( 'ja' ) );
+		};
+		add_filter( 'pgfw_ai_translate_unsupported_languages', $allow );
+		$this->assertArrayHasKey( 'ja', PGFW_AI_Translate::languages() );
+		$this->assertArrayNotHasKey( 'ko', PGFW_AI_Translate::languages() );
+		remove_filter( 'pgfw_ai_translate_unsupported_languages', $allow );
 	}
 }
