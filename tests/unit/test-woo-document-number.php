@@ -126,6 +126,29 @@ class Test_PGFW_Woo_Document_Number extends PGFW_Woo_TestCase {
 	}
 
 	/**
+	 * Only invoices take a number: packing slips, proformas and credit notes do not (#233).
+	 */
+	public function test_only_invoices_take_numbers() {
+		$common = new Pdf_Generator_For_Wp_Common( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		$order  = $this->create_order();
+		foreach ( array( 'one', 'two', 'three' ) as $layout ) {
+			update_option( 'wpg_invoice_template', $layout );
+			$this->assertIsPdfFile( PGFW_Woo_Documents::generate( $order, 'packing_slip' ) );
+		}
+		delete_option( 'wpg_invoice_template' );
+		$this->assertSame( 'packing_slip_' . $order->get_id(), $common->wpg_invoice_name_for_file( 'packing_slip', $order->get_id() ) );
+		$this->assertIsPdfFile( PGFW_Woo_Documents::generate( $order, 'proforma' ) );
+		$this->assertFalse( PGFW_Woo_Document_Number::has( wc_get_order( $order->get_id() ) ) );
+		$this->assertSame( '', PGFW_Woo_Document_Number::for_document( $order->get_id(), 'packing_slip' ) );
+
+		$this->assertIsPdfFile( PGFW_Woo_Documents::generate( $this->create_order(), 'invoice' ) );
+		$this->assertSame( 1, (int) get_option( 'wpg_current_invoice_id' ), 'the first invoice gets number 1' );
+		$invoiced = $this->create_order();
+		$this->assertSame( '0002', PGFW_Woo_Document_Number::get( $invoiced ) );
+		$this->assertSame( '0002', PGFW_Woo_Document_Number::for_document( $invoiced, 'packing_slip' ), 'shows an existing number' );
+	}
+
+	/**
 	 * Number stored through the order CRUD (works for HPOS and posts storage).
 	 */
 	public function test_stored_on_order_meta() {

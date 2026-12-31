@@ -210,7 +210,7 @@ class PGFW_Woo_Documents {
 		if ( ! function_exists( 'return_ob_value' ) ) {
 			return '';
 		}
-		return return_ob_value( $order->get_id(), $type, self::common()->wpg_invoice_number( $order->get_id() ) );
+		return return_ob_value( $order->get_id(), $type, PGFW_Woo_Document_Number::for_document( $order, $type ) );
 	}
 
 	/**

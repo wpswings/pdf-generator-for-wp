@@ -62,6 +62,22 @@ class PGFW_Woo_Document_Number {
 	}
 
 	/**
+	 * Invoice number to print on a document. Only an invoice takes a new number; other documents show
+	 * the number of an invoice that already exists, or nothing.
+	 *
+	 * @param WC_Order|int $order Order or order ID.
+	 * @param string       $type  Document type.
+	 * @return string
+	 */
+	public static function for_document( $order, $type ) {
+		if ( 'invoice' === $type ) {
+			return (string) self::get( $order );
+		}
+		$order = is_numeric( $order ) ? wc_get_order( (int) $order ) : $order;
+		return $order instanceof WC_Order ? (string) $order->get_meta( self::META_NUMBER, true ) : '';
+	}
+
+	/**
 	 * Invoice date (timestamp) of an order, 0 if none.
 	 *
 	 * @param WC_Order $order Order.
