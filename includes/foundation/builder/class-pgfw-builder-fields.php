@@ -68,6 +68,36 @@ class PGFW_Builder_Fields {
 	}
 
 	/**
+	 * Image sent by a visitor: a PNG/JPEG data URL (drawn signature) or a file in this site's uploads.
+	 *
+	 * The PDF engine downloads image URLs from the server, so any other address is refused.
+	 *
+	 * @param mixed $value Value.
+	 * @return string
+	 */
+	public static function sanitize_visitor_image( $value ) {
+		$src = self::sanitize_image_source( $value );
+		if ( '' === $src || 0 === strpos( $src, 'data:' ) ) {
+			return $src;
+		}
+		$strip   = function ( $url ) {
+			return (string) preg_replace( '#^(https?:)?//#i', '', $url );
+		};
+		$uploads = trailingslashit( $strip( (string) wp_get_upload_dir()['baseurl'] ) );
+		$path    = rawurldecode( $strip( $src ) );
+		$allowed = 0 === stripos( $path, $uploads ) && false === strpos( $path, '..' );
+
+		/**
+		 * Filter whether an image URL sent through a form may be loaded into the PDF.
+		 *
+		 * @since 1.7.0
+		 * @param bool   $allowed Allowed (default: only this site's uploads).
+		 * @param string $src     URL.
+		 */
+		return apply_filters( 'pgfw_form_image_allowed', $allowed, $src ) ? $src : '';
+	}
+
+	/**
 	 * Field name safe for a PDF form.
 	 *
 	 * @param mixed  $name     Name.
@@ -99,7 +129,7 @@ class PGFW_Builder_Fields {
 			if ( ctype_digit( $value ) ) {
 				$value = (string) wp_get_attachment_url( (int) $value );
 			}
-			$src = self::sanitize_image_source( $value );
+			$src = 0 === strpos( $ref, 'form.' ) ? self::sanitize_visitor_image( $value ) : self::sanitize_image_source( $value );
 		} else {
 			$src = self::sanitize_image_source( isset( $block['content'] ) ? $block['content'] : '' );
 		}
