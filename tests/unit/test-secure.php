@@ -465,4 +465,35 @@ class Test_PGFW_Secure extends WP_UnitTestCase {
 		$this->assertNull( PGFW_Pdf_Stamp::apply( '%PDF-1.4 dummy', 'x', array() ) );
 		PGFW_Generated_Files::delete( $id );
 	}
+
+	/**
+	 * The viewer's data link is refused when it is opened directly (#227).
+	 */
+	public function test_raw_link_only_for_the_viewer() {
+		$keep = $_SERVER;
+		unset( $_SERVER['HTTP_X_PGFW_VIEWER'], $_SERVER['HTTP_SEC_FETCH_DEST'] );
+		$this->assertFalse( PGFW_Secure_Viewer::is_viewer_request(), 'opened in a tab (old browser)' );
+		$_SERVER['HTTP_SEC_FETCH_DEST'] = 'document';
+		$this->assertFalse( PGFW_Secure_Viewer::is_viewer_request(), 'opened in a tab' );
+		$_SERVER['HTTP_X_PGFW_VIEWER'] = '1';
+		$this->assertFalse( PGFW_Secure_Viewer::is_viewer_request() );
+		$_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty';
+		$this->assertTrue( PGFW_Secure_Viewer::is_viewer_request(), 'fetch from the viewer' );
+		unset( $_SERVER['HTTP_SEC_FETCH_DEST'] );
+		$this->assertTrue( PGFW_Secure_Viewer::is_viewer_request() );
+
+		// The endpoint itself refuses the link.
+		unset( $_SERVER['HTTP_X_PGFW_VIEWER'] );
+		$url = PGFW_Signed_Links::url( 'post', self::factory()->post->create(), array( 'mode' => 'raw' ) );
+		$_GET[ PGFW_Signed_Links::QUERY_VAR ] = urldecode( explode( PGFW_Signed_Links::QUERY_VAR . '=', $url )[1] );
+		try {
+			PGFW_Secure_Viewer::maybe_handle();
+			$this->fail( 'The raw link was served.' );
+		} catch ( WPDieException $e ) {
+			$this->assertStringContainsString( 'only be opened in the viewer', $e->getMessage() );
+		} finally {
+			unset( $_GET[ PGFW_Signed_Links::QUERY_VAR ] );
+			$_SERVER = $keep;
+		}
+	}
 }

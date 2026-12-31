@@ -62,6 +62,9 @@ class PGFW_Secure_Viewer {
 			echo self::viewer_html( $payload ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the view.
 			exit;
 		}
+		if ( 'raw' === $payload['mode'] && ! self::is_viewer_request() ) {
+			self::error( new WP_Error( 'pgfw_link_viewer_only', __( 'This PDF can only be opened in the viewer.', 'pdf-generator-for-wp' ), array( 'status' => 403 ) ) );
+		}
 		$result = self::deliver( $payload );
 		if ( is_wp_error( $result ) ) {
 			self::error( $result );
@@ -84,6 +87,17 @@ class PGFW_Secure_Viewer {
 		 * @param array         $payload Verified link payload: type, id, mode, expires, user, ip.
 		 */
 		return apply_filters( 'pgfw_signed_link_allowed', true, $payload );
+	}
+
+	/**
+	 * Whether the request comes from the viewer's script. It sends its own header, which a browser never
+	 * does when the data link is opened in a tab, saved with "Save link as" or put in another page.
+	 *
+	 * @return bool
+	 */
+	public static function is_viewer_request() {
+		$dest = isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : 'empty';
+		return isset( $_SERVER['HTTP_X_PGFW_VIEWER'] ) && '1' === $_SERVER['HTTP_X_PGFW_VIEWER'] && 'empty' === $dest;
 	}
 
 	/**
