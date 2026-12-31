@@ -361,6 +361,39 @@ class Test_PGFW_AI_Client extends WP_UnitTestCase {
 	}
 
 	/**
+	 * "Cache answers" can be turned off: the form always sends a value (#241).
+	 */
+	public function test_cache_setting_can_be_turned_off() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		include PDF_GENERATOR_FOR_WP_DIR_PATH . 'includes/foundation/ai/views/ai.php';
+		$html = (string) ob_get_clean();
+
+		$dom = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$dom->loadHTML( $html );
+		libxml_clear_errors();
+		$sent = array();
+		foreach ( $dom->getElementsByTagName( 'input' ) as $input ) {
+			if ( 'pgfw_ai[cache]' === $input->getAttribute( 'name' ) ) {
+				$sent[ $input->getAttribute( 'type' ) ] = $input->getAttribute( 'value' );
+			}
+		}
+		$this->assertSame(
+			array(
+				'hidden'   => '0',
+				'checkbox' => '1',
+			),
+			$sent,
+			'the hidden field comes first, so a ticked box wins'
+		);
+		PGFW_AI_Client::save( array( 'cache' => $sent['hidden'] ) );
+		$this->assertFalse( PGFW_AI_Client::settings()['cache'] );
+		PGFW_AI_Client::save( array( 'cache' => $sent['checkbox'] ) );
+		$this->assertTrue( PGFW_AI_Client::settings()['cache'] );
+	}
+
+	/**
 	 * A shared layer handles requests without a key; usage still counted and filters run.
 	 */
 	public function test_shared_layer() {

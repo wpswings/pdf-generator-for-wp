@@ -172,9 +172,10 @@ class PGFW_Engine_Dompdf extends PGFW_Engine_Base {
 	/**
 	 * Output.
 	 *
+	 * @param array $options Dompdf output options (compress).
 	 * @return string
 	 */
-	public function output() {
+	public function output( array $options = array() ) {
 		/**
 		 * Filter the finished PDF bytes (e.g. to add bookmarks).
 		 *
@@ -182,18 +183,29 @@ class PGFW_Engine_Dompdf extends PGFW_Engine_Base {
 		 * @param string                $pdf    PDF bytes.
 		 * @param PGFW_Engine_Interface $engine Engine.
 		 */
-		return (string) apply_filters( 'pgfw_engine_output', (string) $this->dompdf->output(), $this );
+		return (string) apply_filters( 'pgfw_engine_output', (string) $this->dompdf->output( $options ), $this );
 	}
 
 	/**
-	 * Stream with Dompdf's own headers.
+	 * Send the PDF to the browser. Uses output(), so the pgfw_engine_output filter (bookmarks) also
+	 * applies to downloads; Dompdf's own stream() would skip it.
 	 *
 	 * @param string $file_name File name.
-	 * @param array  $args      Args.
+	 * @param array  $args      Attachment (default true), compress (default true).
 	 * @return void
 	 */
 	public function stream( $file_name, array $args = array() ) {
-		$this->dompdf->stream( $file_name, $args );
+		$pdf  = ltrim( $this->output( array( 'compress' => ! isset( $args['compress'] ) || $args['compress'] ) ) );
+		$type = isset( $args['Attachment'] ) && ! $args['Attachment'] ? 'inline' : 'attachment';
+		$name = str_replace( array( "\r", "\n", "'" ), '', basename( (string) $file_name, '.pdf' ) ) . '.pdf';
+		if ( ! headers_sent() ) {
+			header( 'Cache-Control: private' );
+			header( 'Content-Type: application/pdf' );
+			header( 'Content-Length: ' . strlen( $pdf ) );
+			header( \Dompdf\Helpers::buildContentDispositionHeader( $type, $name ) );
+		}
+		echo $pdf; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- binary PDF.
+		flush();
 	}
 
 	/**

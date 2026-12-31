@@ -361,4 +361,81 @@ class Test_PGFW_Form_PDF extends WP_UnitTestCase {
 		$this->assertSame( '%PDF', file_get_contents( $attached[0], false, null, 0, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		wp_delete_file( $attached[0] );
 	}
+
+	/**
+	 * A Builder form document chosen as the template is used for the PDF (#235).
+	 */
+	public function test_builder_document_as_template() {
+		$block  = array(
+			'type'   => 'text',
+			'x'      => 10,
+			'y'      => 10,
+			'width'  => 400,
+			'height' => 40,
+			'source' => 'static',
+		);
+		$layout = array(
+			'pages' => array(
+				array(
+					'blocks' => array(
+						array( 'content' => '<b class="x">MY "TEMPLATE"</b>' ) + $block,
+						array( 'content' => 'From {{form.field.your-name}}' ) + $block,
+						array(
+							'content'    => 'SECRET',
+							'conditions' => array(
+								'action' => 'show',
+								'rules'  => array(
+									array(
+										'field'    => 'form.field.your-name',
+										'operator' => 'is',
+										'value'    => 'Nobody',
+									),
+								),
+							),
+						) + $block,
+					),
+				),
+			),
+		);
+
+		// Saved from the Builder.
+		if ( ! class_exists( 'Pdf_Generator_For_Wp_Admin' ) ) {
+			require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/class-pdf-generator-for-wp-admin.php';
+		}
+		$admin = new Pdf_Generator_For_Wp_Admin( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		$save  = new ReflectionMethod( $admin, 'pgfw_save_form_document' );
+		$save->setAccessible( true );
+		$id = $save->invoke( $admin, 0, 'Contact form', $layout );
+		$this->assertIsInt( $id );
+		$this->assertArrayHasKey( (string) $id, PGFW_Form_Admin::get_template_choices() );
+		$this->assertSame( $id, $save->invoke( $admin, $id, '', $layout ), 'update' );
+		$this->assertWPError( $save->invoke( $admin, self::factory()->post->create(), '', $layout ) );
+		$data = $admin->pgfw_admin_pdf_builder_data();
+		$this->assertSame( 'Contact form', $data['form_documents'][ 'form_' . $id ] );
+		$this->assertCount( 3, $data['layouts'][ 'form_' . $id ]['pages'][0]['blocks'] );
+
+		$entry = $this->entry();
+		$entry['fields']['your-name']['value'] = 'Jane {{site.admin_email}}';
+		$path = PGFW_Form_PDF::generate(
+			$entry,
+			$this->adapter,
+			array(
+				'template'       => (string) $id,
+				'custom_html'    => '',
+				'filename'       => 'doc',
+				'retention_days' => 0,
+			)
+		);
+		$this->assertFileExists( $path );
+		$this->assertStringContainsString( '<b class="x">MY "TEMPLATE"</b>', $this->html );
+		$this->assertStringContainsString( 'From Jane {{site.admin_email}}', $this->html, 'visitor text is not parsed' );
+		$this->assertStringNotContainsString( 'SECRET', $this->html );
+		$this->assertStringNotContainsString( '<h1>Contact</h1>', $this->html, 'not the default design' );
+
+		$keys = PGFW_Form_Settings::template_keys( PGFW_AI_Form_Mapper::template_html( (string) $id, '' ) );
+		$this->assertArrayHasKey( 'your-name', $keys );
+
+		// A document without a template falls back to the default design.
+		$this->assertSame( array(), PGFW_Form_PDF::get_document( (string) PGFW_Document_CPT::create( 'Empty', 'form' ) ) );
+	}
 }

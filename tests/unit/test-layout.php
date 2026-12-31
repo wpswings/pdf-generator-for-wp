@@ -122,6 +122,25 @@ class Test_PGFW_Layout extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Downloads ( stream() ) have the same bookmarks as saved files (#237).
+	 */
+	public function test_bookmarks_in_downloads() {
+		$this->settings( array( 'pgfw_bookmarks_enable' => 'yes' ) );
+		PGFW_Events::push( array( 'source' => 'post' ) );
+		foreach ( array( 0, 1 ) as $compress ) {
+			$engine = new PGFW_Engine_Dompdf();
+			$engine->load_html( $this->doc() );
+			$engine->render();
+			ob_start();
+			$engine->stream( 'My guide.pdf', array( 'compress' => $compress ) );
+			$pdf = (string) ob_get_clean();
+			$this->assertStringStartsWith( '%PDF', $pdf );
+			$this->assertStringContainsString( '/Type /Outlines', $pdf );
+			$this->assertStringContainsString( PGFW_PDF_Outline::text( 'Deep detail' ), $pdf );
+		}
+	}
+
+	/**
 	 * Off by default; only post/bulk PDFs get the automatic TOC; [pgfw_toc] places it anywhere.
 	 */
 	public function test_scope_and_placeholder() {

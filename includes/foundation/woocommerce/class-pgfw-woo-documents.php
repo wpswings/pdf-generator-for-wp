@@ -116,7 +116,7 @@ class PGFW_Woo_Documents {
 		$dir    = trailingslashit( $upload['basedir'] ) . 'invoices/';
 		$path   = $dir . self::get_file_name( $order, $type, $args ) . '.pdf';
 
-		if ( 'yes' === get_option( 'wpg_generate_invoice_from_cache' ) && file_exists( $path ) ) {
+		if ( 'yes' === get_option( 'wpg_generate_invoice_from_cache' ) && self::is_own_file( $order, $type, $path ) ) {
 			return $path;
 		}
 
@@ -144,6 +144,7 @@ class PGFW_Woo_Documents {
 		if ( false === file_put_contents( $path, $output ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return new WP_Error( 'pgfw_write_failed', __( 'Could not save the PDF file.', 'pdf-generator-for-wp' ) );
 		}
+		self::remember_file( $order, $type, $path );
 
 		if ( 'invoice' === $type ) {
 			do_action( 'mwb_wpg_upload_invoice_in_storage', $path, trailingslashit( $upload['baseurl'] ) . 'invoices/' . basename( $path ), $order->get_id(), basename( $path, '.pdf' ) );
@@ -160,6 +161,46 @@ class PGFW_Woo_Documents {
 		do_action( 'pgfw_woo_document_generated', $path, $order, $type, $args );
 
 		return $path;
+	}
+
+	/**
+	 * Order meta: hashes of the files made for an order, per document type.
+	 */
+	const META_FILES = '_pgfw_document_files';
+
+	/**
+	 * Remember that a saved file was made for an order.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $type  Document type.
+	 * @param string   $path  File path.
+	 * @return void
+	 */
+	public static function remember_file( $order, $type, $path ) {
+		$files = $order->get_meta( self::META_FILES, true );
+		$files = is_array( $files ) ? $files : array();
+
+		$files[ $type . '/' . basename( $path ) ] = (string) hash_file( 'sha256', $path );
+		$order->update_meta_data( self::META_FILES, $files );
+		$order->save_meta_data();
+	}
+
+	/**
+	 * Whether a saved file exists and was made for this order. File names can repeat (invoice name
+	 * "Invoice ID" with yearly numbering), and a cached invoice must never go to another customer.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $type  Document type.
+	 * @param string   $path  File path.
+	 * @return bool
+	 */
+	public static function is_own_file( $order, $type, $path ) {
+		if ( ! $order instanceof WC_Order || ! is_file( $path ) ) {
+			return false;
+		}
+		$files = $order->get_meta( self::META_FILES, true );
+		$key   = $type . '/' . basename( $path );
+		return is_array( $files ) && ! empty( $files[ $key ] ) && hash_equals( (string) $files[ $key ], (string) hash_file( 'sha256', $path ) );
 	}
 
 	/**
@@ -210,7 +251,7 @@ class PGFW_Woo_Documents {
 		if ( ! function_exists( 'return_ob_value' ) ) {
 			return '';
 		}
-		return return_ob_value( $order->get_id(), $type, self::common()->wpg_invoice_number( $order->get_id() ) );
+		return return_ob_value( $order->get_id(), $type, PGFW_Woo_Document_Number::for_document( $order, $type ) );
 	}
 
 	/**

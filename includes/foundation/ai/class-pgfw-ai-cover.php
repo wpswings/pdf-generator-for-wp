@@ -162,6 +162,7 @@ class PGFW_AI_Cover {
 				$prompt,
 				array(
 					'feature'     => 'cover',
+					'required'    => 'title',
 					'object_type' => 'post',
 					'object_id'   => $post->ID,
 				)
