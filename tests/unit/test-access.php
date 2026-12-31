@@ -352,6 +352,56 @@ class Test_PGFW_Access extends WP_UnitTestCase {
 	}
 
 	/**
+	 * "Email me this PDF" follows the member access rule and the lead gate (#225).
+	 */
+	public function test_email_pdf_is_guarded() {
+		$post = self::factory()->post->create();
+		$die  = function () {
+			return function ( $message, $title, $args ) {
+				throw new Exception( ( isset( $args['response'] ) ? $args['response'] : 200 ) . '|' . $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			};
+		};
+		add_filter( 'wp_die_handler', $die );
+		$common = new Pdf_Generator_For_Wp_Common( 'pdf-generator-for-wp', PDF_GENERATOR_FOR_WP_VERSION );
+		$submit = function () use ( $post, $common ) {
+			$_POST    = array(
+				'nonce'   => wp_create_nonce( 'pgfw_common_nonce' ),
+				'email'   => 'not-an-email',
+				'post_id' => (string) $post,
+			);
+			$_REQUEST = $_POST;
+			ob_start();
+			try {
+				$common->wps_pgfw_generate_pdf_single_and_mail();
+			} catch ( Exception $e ) {
+				return $e->getMessage();
+			} finally {
+				ob_end_clean();
+			}
+			return '';
+		};
+
+		$this->enable( array( 'mode' => 'logged_in' ) );
+		$this->assertStringContainsString( 'members only', $submit() );
+		$this->assertStringStartsWith( '403|', $submit() );
+		wp_set_current_user( self::factory()->user->create() );
+		$this->assertStringStartsWith( '200|', $submit(), 'Members get past the guard.' );
+
+		// Lead gate.
+		wp_set_current_user( 0 );
+		delete_option( PGFW_Access::OPTION );
+		add_filter( 'pgfw_lead_gate_required', '__return_true', 99 );
+		$this->assertStringContainsString( 'leave your details', $submit() );
+		$this->assertStringStartsWith( '403|', $submit() );
+		remove_filter( 'pgfw_lead_gate_required', '__return_true', 99 );
+		$this->assertStringStartsWith( '200|', $submit() );
+
+		remove_filter( 'wp_die_handler', $die );
+		$_POST    = array();
+		$_REQUEST = array();
+	}
+
+	/**
 	 * The genpdf request of a visitor without access stops with a 403.
 	 */
 	public function test_guard_download() {
