@@ -187,6 +187,7 @@ class PGFW_AI_Alt_Text {
 				$prompt,
 				array(
 					'feature'     => 'alt_text',
+					'required'    => 'alt',
 					'images'      => array( $image ),
 					'max_tokens'  => 1500,
 					'object_type' => 'attachment',

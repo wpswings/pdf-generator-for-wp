@@ -77,6 +77,7 @@ class PGFW_AI_Template {
 				$prompt,
 				array(
 					'feature'    => 'template',
+					'required'   => 'pages',
 					'max_tokens' => 16000,
 				)
 			)

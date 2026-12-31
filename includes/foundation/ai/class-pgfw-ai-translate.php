@@ -506,6 +506,7 @@ class PGFW_AI_Translate {
 					$prompt,
 					array(
 						'feature'     => 'translate',
+						'required'    => '' !== $part ? 'html' : '',
 						'object_type' => 'post',
 						'object_id'   => $post->ID,
 						'max_tokens'  => max( 2000, (int) ceil( strlen( $part ) / 2 ) + 1000 ),

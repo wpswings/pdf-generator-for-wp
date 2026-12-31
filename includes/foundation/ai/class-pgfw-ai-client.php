@@ -241,7 +241,8 @@ class PGFW_AI_Client {
 	 *
 	 * Request keys: system, prompt (required), max_tokens (defaults to the setting),
 	 * json (ask for a JSON object), feature (key for logs: summary, translate…),
-	 * images (list of [ mime, data ] with base64 data, for vision models), cache, object_type, object_id.
+	 * images (list of [ mime, data ] with base64 data, for vision models), cache, object_type, object_id,
+	 * required (JSON key that must not be empty for the answer to be cached).
 	 *
 	 * @param array $request Request.
 	 * @return array|WP_Error [ text, model, provider, input_tokens, output_tokens, stop ].
@@ -258,6 +259,7 @@ class PGFW_AI_Client {
 				'feature'     => 'general',
 				'cache'       => true,
 				'images'      => array(),
+				'required'    => '',
 				'object_type' => '',
 				'object_id'   => 0,
 			)
@@ -287,7 +289,9 @@ class PGFW_AI_Client {
 		$cache_key = $settings['cache'] && $request['cache'] ? self::cache_key( $request, $layer ? 'shared' : $settings['provider'], self::model( $settings ) ) : '';
 		if ( '' !== $cache_key ) {
 			$hit = get_transient( $cache_key );
-			if ( is_array( $hit ) && isset( $hit['text'] ) ) {
+			if ( is_array( $hit ) && ! self::is_usable( $hit, $request ) ) {
+				delete_transient( $cache_key ); // A failed answer stored by an earlier version.
+			} elseif ( is_array( $hit ) ) {
 				$hit['cached'] = true;
 				/**
 				 * Fires when an AI answer is served from the cache (no tokens used).
@@ -338,7 +342,7 @@ class PGFW_AI_Client {
 		);
 		$result['cached'] = false;
 		self::record( (int) $result['input_tokens'], (int) $result['output_tokens'] );
-		if ( '' !== $cache_key ) {
+		if ( '' !== $cache_key && self::is_usable( $result, $request ) ) {
 			set_transient( $cache_key, $result, $settings['cache_days'] * DAY_IN_SECONDS );
 		}
 
@@ -351,6 +355,34 @@ class PGFW_AI_Client {
 		 */
 		do_action( 'pgfw_ai_request_completed', $result, $request );
 		return $result;
+	}
+
+	/**
+	 * Whether an answer is complete and in the asked format, so it may be cached.
+	 *
+	 * @param array $result  Result (text, stop).
+	 * @param array $request Request (json, required).
+	 * @return bool
+	 */
+	private static function is_usable( array $result, array $request ) {
+		$text = isset( $result['text'] ) ? trim( (string) $result['text'] ) : '';
+		$stop = isset( $result['stop'] ) ? strtolower( (string) $result['stop'] ) : '';
+		if ( '' === $text || in_array( $stop, array( 'length', 'max_tokens', 'model_context_window_exceeded' ), true ) ) {
+			return false; // Empty or cut off.
+		}
+		if ( empty( $request['json'] ) ) {
+			return true;
+		}
+		$data = self::decode_json( $text );
+		if ( null === $data ) {
+			return false;
+		}
+		$key = (string) $request['required'];
+		if ( '' === $key ) {
+			return true;
+		}
+		$value = isset( $data[ $key ] ) ? $data[ $key ] : '';
+		return is_array( $value ) ? array() !== $value : is_string( $value ) && '' !== trim( $value );
 	}
 
 	/**
