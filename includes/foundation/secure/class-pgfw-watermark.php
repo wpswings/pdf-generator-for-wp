@@ -35,7 +35,8 @@ class PGFW_Watermark {
 	 * @return void
 	 */
 	public static function init() {
-		add_filter( 'pgfw_engine_html', array( __CLASS__, 'filter_html' ), 20, 2 );
+		// After the table of contents (20): the watermark must be the first thing in the body to be on every page.
+		add_filter( 'pgfw_engine_html', array( __CLASS__, 'filter_html' ), 30, 2 );
 		add_action( 'init', array( __CLASS__, 'maybe_begin_for_download_button' ), 5 );
 	}
 

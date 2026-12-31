@@ -3,10 +3,10 @@ Contributors: wpswings
 Donate link: https://wpswings.com/
 Tags: PDF, invoices, 3d flipbook, PDF generator, pdf flipbook, WordPress PDF generator
 Requires at least: 6.7.0
-Tested up to: 7.1
+Tested up to: 7.2
 WC requires at least: 6.5.0
-WC tested up to: 11.3.0
-Stable tag: 1.6.6
+WC tested up to: 11.4.1
+Stable tag: 1.7.0
 Requires PHP: 7.4
 License: GPLv3 or later 
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -259,6 +259,19 @@ Visit here [**WP Swings Plugin Knowledge Base**](https://support.wpswings.com/wo
 20. PDF Builder
 
 == Changelog ==
+
+= 1.7.0 - Unreleased =
+* New : WooCommerce documents – packing slips, proforma invoices and credit notes, order smart tags, email attachments, bulk print and documents in My Account.
+* New : PDFs from form entries – attach a PDF to the notification emails of popular form plugins, with field smart tags, drawn signatures and conditional blocks.
+* New : PDF Builder – signature and form field blocks, show/hide rules and smart tags.
+* New : Secure sharing – signed links that expire, a secure viewer and a dynamic watermark with user, IP and date.
+* New : Access rules and a lead form before download.
+* New : REST API v2, WP-CLI commands and webhooks to create and manage PDFs.
+* New : AI tools with your own API key – summary, cover, alt text, clean-up, translation, template generator, product copy and chat with a PDF or flipbook.
+* New : Table of contents, bookmarks, page number formats, page break and hide shortcodes.
+* New : Flipbook text search, lead gate and view tracking.
+* New : Analytics dashboard with CSV export.
+* New : Compatibility With Latest WP (7.2) and WC (11.4.1)
 
 = 1.6.6 - Released on 17 Nov 2026 =
 * Enhancement : Security hardening – improved visibility checks for front-end PDF generation, so PDFs are generated only for posts the visitor is allowed to view.

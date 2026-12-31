@@ -1,5 +1,5 @@
 .pgfw-lead-modal[hidden] { display: none; }
-.pgfw-lead-modal { position: fixed; inset: 0; z-index: 999999; display: flex; align-items: center; justify-content: center; }
+.pgfw-lead-modal { position: fixed; inset: 0; z-index: 10000001; display: flex; align-items: center; justify-content: center; }
 .pgfw-lead-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
 .pgfw-lead-dialog { position: relative; box-sizing: border-box; width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; background: #fff; color: #1d2327; border-radius: 8px; padding: 28px 28px 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); font-size: 15px; line-height: 1.5; }
 .pgfw-lead-dialog h1, .pgfw-lead-dialog h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; }

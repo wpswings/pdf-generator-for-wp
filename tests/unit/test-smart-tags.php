@@ -105,6 +105,7 @@ class PGFW_Smart_Tags_Test extends WP_UnitTestCase {
 
 	public function test_raw_modifier_skips_escaping() {
 		$this->assertSame( 'Tom & Jerry', $this->parse( '{{post.title|raw}}' ) );
+		$this->assertSame( '&#123;&#123;post.title&#125;&#125; &lt;b&gt;', PGFW_Smart_Tags::escape_text( '{{post.title}} <b>' ) );
 	}
 
 	public function test_site_and_user_resolvers() {

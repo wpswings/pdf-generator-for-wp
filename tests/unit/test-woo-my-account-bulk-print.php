@@ -164,6 +164,43 @@ class Test_PGFW_Woo_My_Account_Bulk_Print extends PGFW_Woo_TestCase {
 	}
 
 	/**
+	 * The print URL works: the endpoint finds the job of the token in the URL (#223).
+	 */
+	public function test_bulk_url_opens_job() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$die = function () {
+			return function ( $message, $title, $args ) {
+				throw new Exception( $args['response'] . '|' . $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			};
+		};
+		add_filter( 'wp_die_handler', $die );
+		$get     = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$request = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		for ( $i = 0; $i < 5; $i++ ) {
+			// Unknown order: a found job ends with "no documents" (500), a lost job with "expired" (403).
+			$url = PGFW_Woo_Bulk_Print::handle( 'http://x', 'pgfw_print_invoice', array( 999999 ) );
+			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $_GET );
+			$_REQUEST = $_GET;
+			try {
+				PGFW_Woo_Bulk_Print::output();
+				$this->fail( 'Expected wp_die.' );
+			} catch ( Exception $e ) {
+				$this->assertStringStartsWith( '500|', $e->getMessage() );
+			}
+		}
+		// The link works once.
+		try {
+			PGFW_Woo_Bulk_Print::output();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( Exception $e ) {
+			$this->assertStringStartsWith( '403|', $e->getMessage() );
+		}
+		$_GET     = $get;
+		$_REQUEST = $request;
+		remove_filter( 'wp_die_handler', $die );
+	}
+
+	/**
 	 * Merged PDF has one page per order.
 	 */
 	public function test_bulk_create_merged_pdf() {

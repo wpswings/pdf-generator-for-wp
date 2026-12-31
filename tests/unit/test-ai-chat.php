@@ -193,6 +193,67 @@ class Test_PGFW_AI_Chat extends WP_UnitTestCase {
 	}
 
 	/**
+	 * No answers from locked documents: lead gate, flipbook password, private or protected parent page (#229).
+	 */
+	public function test_locked_documents() {
+		$ask  = function ( $id ) {
+			$request = new WP_REST_Request( 'POST', '/pgfw/v2/chat' );
+			$request->set_body_params(
+				array(
+					'id'       => $id,
+					'question' => 'feeding in winter',
+				)
+			);
+			return rest_do_request( $request )->get_status();
+		};
+		$book = self::factory()->post->create( array( 'post_type' => 'flipbook' ) );
+		update_post_meta( $book, '_fb_pdf_url', wp_get_attachment_url( $this->pdf ) );
+		update_post_meta( $book, PGFW_AI_Chat::ENABLED, 1 );
+		update_post_meta( $this->pdf, PGFW_AI_Chat::ENABLED, 1 );
+		PGFW_PDF_Index::build( 'flipbook', $book );
+		PGFW_PDF_Index::build( 'attachment', $this->pdf );
+		$this->assertSame( 200, $ask( $book ) );
+		$this->assertSame( 200, $ask( $this->pdf ) );
+
+		$gate = function ( $required, $source ) {
+			return 'flipbook' === $source ? true : $required;
+		};
+		add_filter( 'pgfw_lead_gate_required', $gate, 99, 2 );
+		$this->assertSame( 403, $ask( $book ), 'lead form not filled in' );
+		$this->assertSame( '', PGFW_AI_Chat::widget( $book ) );
+		remove_filter( 'pgfw_lead_gate_required', $gate, 99 );
+
+		wp_update_post(
+			array(
+				'ID'            => $book,
+				'post_password' => 'secret',
+			)
+		);
+		$this->assertSame( 403, $ask( $book ), 'flipbook password' );
+		$this->assertSame( '', PGFW_AI_Chat::widget( $book ) );
+
+		$page = self::factory()->post->create( array( 'post_status' => 'private' ) );
+		wp_update_post(
+			array(
+				'ID'          => $this->pdf,
+				'post_parent' => $page,
+			)
+		);
+		$this->assertSame( 404, $ask( $this->pdf ), 'PDF of a private page' );
+		wp_update_post(
+			array(
+				'ID'            => $page,
+				'post_status'   => 'publish',
+				'post_password' => 'secret',
+			)
+		);
+		$this->assertSame( 403, $ask( $this->pdf ), 'PDF of a password-protected page' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 200, $ask( $this->pdf ), 'editors can always ask' );
+		$this->assertSame( 200, $ask( $book ) );
+	}
+
+	/**
 	 * Widget, shortcode, flipbook auto display, block.
 	 */
 	public function test_widget_placements() {

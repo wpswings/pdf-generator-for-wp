@@ -202,7 +202,7 @@ class PGFW_Signed_Links {
 			return '';
 		}
 		$row = PGFW_Generated_Files::get( $file_id );
-		if ( ! $row || empty( $row['path'] ) ) {
+		if ( ! $row || empty( $row['path'] ) || PGFW_Generated_Files::is_expired( $row ) ) {
 			return '';
 		}
 		$path    = wp_normalize_path( (string) $row['path'] );

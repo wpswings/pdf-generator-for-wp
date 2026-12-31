@@ -51,6 +51,10 @@ class PGFW_Secure_Viewer {
 		if ( is_wp_error( $payload ) ) {
 			self::error( $payload );
 		}
+		$allowed = self::allowed( $payload );
+		if ( is_wp_error( $allowed ) ) {
+			self::error( $allowed );
+		}
 		if ( 'viewer' === $payload['mode'] ) {
 			nocache_headers();
 			header( 'X-Robots-Tag: noindex, nofollow' );
@@ -63,6 +67,23 @@ class PGFW_Secure_Viewer {
 			self::error( $result );
 		}
 		exit;
+	}
+
+	/**
+	 * Whether the visitor may still open the target of a valid link.
+	 *
+	 * @param array $payload Verified payload.
+	 * @return true|WP_Error
+	 */
+	private static function allowed( array $payload ) {
+		/**
+		 * Filter whether a valid signed link may be opened by the current visitor (checked on every request).
+		 *
+		 * @since 1.7.0
+		 * @param true|WP_Error $allowed Allowed.
+		 * @param array         $payload Verified link payload: type, id, mode, expires, user, ip.
+		 */
+		return apply_filters( 'pgfw_signed_link_allowed', true, $payload );
 	}
 
 	/**
@@ -83,7 +104,11 @@ class PGFW_Secure_Viewer {
 	 * @return true|WP_Error
 	 */
 	public static function deliver( array $payload ) {
-		$inline = 'download' !== $payload['mode'];
+		$inline  = 'download' !== $payload['mode'];
+		$allowed = self::allowed( $payload );
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
 
 		/**
 		 * Fires before a PDF is delivered through a signed link.
@@ -98,7 +123,14 @@ class PGFW_Secure_Viewer {
 			if ( '' === $path ) {
 				return new WP_Error( 'pgfw_link_missing', __( 'The PDF no longer exists.', 'pdf-generator-for-wp' ), array( 'status' => 404 ) );
 			}
-			self::send_headers( class_exists( 'PGFW_Pdf_Service' ) ? PGFW_Pdf_Service::download_name( $path ) : basename( $path ), $inline, (int) filesize( $path ), 'raw' === $payload['mode'] );
+			$name  = class_exists( 'PGFW_Pdf_Service' ) ? PGFW_Pdf_Service::download_name( $path ) : basename( $path );
+			$bytes = self::watermarked_file( $path );
+			if ( null !== $bytes ) {
+				self::send_headers( $name, $inline, strlen( $bytes ), 'raw' === $payload['mode'] );
+				echo $bytes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- PDF bytes.
+				return true;
+			}
+			self::send_headers( $name, $inline, (int) filesize( $path ), 'raw' === $payload['mode'] );
 			readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 			return true;
 		}
@@ -108,6 +140,21 @@ class PGFW_Secure_Viewer {
 		}
 		self::render_post( $payload['id'], $inline, 'raw' === $payload['mode'] );
 		return true;
+	}
+
+	/**
+	 * A stored PDF with the current visitor's watermark written into it. The file itself is not changed.
+	 *
+	 * @param string $path File path.
+	 * @return string|null PDF bytes, null when the watermark is off or cannot be added (e.g. password-protected).
+	 */
+	public static function watermarked_file( $path ) {
+		$settings = PGFW_Secure_Settings::get();
+		if ( ! $settings['watermark_enabled'] || ! $settings['watermark_secure'] ) {
+			return null;
+		}
+		require_once __DIR__ . '/class-pgfw-pdf-stamp.php';
+		return PGFW_Pdf_Stamp::apply( (string) file_get_contents( $path ), PGFW_Watermark::text(), $settings ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
 	}
 
 	/**
@@ -213,8 +260,12 @@ class PGFW_Secure_Viewer {
 				)
 			);
 		}
-		// Posts get the watermark inside the PDF; stored files get it drawn over the pages.
-		$overlay = ( 'file' === $payload['type'] && $settings['watermark_enabled'] && $settings['watermark_secure'] ) ? PGFW_Watermark::text() : '';
+		// The watermark is inside the PDF. Only stored files that cannot be changed get it drawn over the pages.
+		$overlay = '';
+		if ( 'file' === $payload['type'] && $settings['watermark_enabled'] && $settings['watermark_secure'] ) {
+			$path    = PGFW_Signed_Links::file_path( $payload['id'] );
+			$overlay = '' !== $path && null !== self::watermarked_file( $path ) ? '' : PGFW_Watermark::text();
+		}
 
 		$data = array(
 			'title'     => '' !== $title ? $title : __( 'Document', 'pdf-generator-for-wp' ),

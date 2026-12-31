@@ -43,6 +43,59 @@ class Test_PGFW_Builder_Fields extends WP_UnitTestCase {
 		$this->assertSame( 'fb', PGFW_Builder_Fields::sanitize_field_name( '!!', 'fb' ) );
 	}
 
+	/**
+	 * Form values: only drawn signatures and this site's uploads, never other servers (#232).
+	 */
+	public function test_visitor_images_are_local_only() {
+		$uploads = wp_get_upload_dir()['baseurl'];
+		$this->assertSame( self::PNG, PGFW_Builder_Fields::sanitize_visitor_image( self::PNG ) );
+		$this->assertSame( $uploads . '/forms/a.png', PGFW_Builder_Fields::sanitize_visitor_image( $uploads . '/forms/a.png' ) );
+		$this->assertNotSame( '', PGFW_Builder_Fields::sanitize_visitor_image( set_url_scheme( $uploads, 'https' ) . '/a.png' ), 'http or https' );
+		$host = wp_parse_url( $uploads, PHP_URL_HOST );
+		foreach ( array(
+			'https://webhook.test/hit.png',
+			'//webhook.test/hit.png',
+			'http://127.0.0.1:8080/',
+			'http://169.254.169.254/latest/meta-data/',
+			$uploads . '/../../wp-login.php',
+			$uploads . '/%2e%2e/%2e%2e/wp-login.php',
+			$uploads . '.evil.test/a.png',
+			'http://' . $host . '@evil.test/wp-content/uploads/a.png',
+			'http://' . $host . '/?download=1',
+		) as $url ) {
+			$this->assertSame( '', PGFW_Builder_Fields::sanitize_visitor_image( $url ), $url );
+		}
+
+		$entry = array(
+			'form_entry' => array(
+				'source'   => 'cf7',
+				'form_id'  => '1',
+				'entry_id' => '',
+				'date'     => '2026-12-22 10:00:00',
+				'user_id'  => 0,
+				'meta'     => array(),
+				'fields'   => array(
+					'your-url'  => array(
+						'label' => 'URL',
+						'type'  => 'url',
+						'value' => 'https://webhook.test/hit.png',
+					),
+					'signature' => array(
+						'label' => 'Sign',
+						'type'  => 'signature',
+						'value' => self::PNG,
+					),
+				),
+			),
+		);
+		$this->assertSame( '', PGFW_Smart_Tags::parse( '{{form.image.your-url}}', $entry ) );
+		$this->assertStringContainsString( self::PNG, PGFW_Smart_Tags::parse( '{{form.image.signature}}', $entry ) );
+
+		add_filter( 'pgfw_form_image_allowed', '__return_true' );
+		$this->assertStringContainsString( 'webhook.test', PGFW_Smart_Tags::parse( '{{form.image.your-url}}', $entry ), 'filter' );
+		remove_filter( 'pgfw_form_image_allowed', '__return_true' );
+	}
+
 	public function test_signature_sources() {
 		$post = self::factory()->post->create_and_get();
 		update_post_meta( $post->ID, 'sig', self::PNG );
@@ -213,7 +266,7 @@ class Test_PGFW_Builder_Fields extends WP_UnitTestCase {
 				'signature' => array(
 					'label' => 'Signature',
 					'type'  => 'signature',
-					'value' => 'https://example.com/uploads/sig.png',
+					'value' => wp_get_upload_dir()['baseurl'] . '/sig.png',
 					'raw'   => '',
 				),
 				'drawn'     => array(
@@ -231,7 +284,7 @@ class Test_PGFW_Builder_Fields extends WP_UnitTestCase {
 			),
 		);
 		$ctx = array( 'form_entry' => $entry );
-		$this->assertSame( '<img src="https://example.com/uploads/sig.png" alt="" style="max-width:100%;max-height:120px;" />', PGFW_Smart_Tags::parse( '{{form.image.signature}}', $ctx ) );
+		$this->assertSame( '<img src="' . wp_get_upload_dir()['baseurl'] . '/sig.png" alt="" style="max-width:100%;max-height:120px;" />', PGFW_Smart_Tags::parse( '{{form.image.signature}}', $ctx ) );
 		$this->assertStringContainsString( 'src="' . self::PNG . '"', PGFW_Smart_Tags::parse( '{{form.image.drawn}}', $ctx ) );
 		$this->assertSame( '', PGFW_Smart_Tags::parse( '{{form.image.bad}}', $ctx ) );
 	}

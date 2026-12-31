@@ -222,6 +222,28 @@ class Test_PGFW_Woo_Document_Templates extends PGFW_Woo_TestCase {
 	}
 
 	/**
+	 * Smart tags and HTML typed in the order note stay plain text (#231).
+	 */
+	public function test_customer_note_is_plain_text() {
+		$note  = 'Hi {{site.admin_email}} {{order.customer_note|raw}} &lt;img src="http://tracker.test/x.png"&gt; <img src="http://tracker.test/y.png">';
+		$order = $this->create_order();
+		$order->set_customer_note( $note );
+		$order->save();
+		$html = PGFW_Woo_Documents::get_html( $order, 'packing_slip' );
+		$this->assertStringNotContainsString( (string) get_option( 'admin_email' ), $html );
+		$this->assertDoesNotMatchRegularExpression( '#<img[^>]+tracker\.test#', $html );
+		$this->assertStringContainsString( '{{site.admin_email}}', html_entity_decode( $html, ENT_QUOTES, 'UTF-8' ), 'printed as typed' );
+
+		// |raw in an admin template does not unescape customer text; it still works for the site's own content.
+		$context = array( 'order' => $order );
+		foreach ( array( '{{order.customer_note|raw}}', '{{order.customer_note|upper|raw}}' ) as $tag ) {
+			$this->assertStringNotContainsString( '<img', strtolower( pgfw_parse_smart_tags( $tag, $context ) ) );
+		}
+		$order->set_billing_first_name( '&lt;b&gt;Eve&lt;/b&gt;' );
+		$this->assertStringNotContainsString( '<b>', pgfw_parse_smart_tags( '{{customer.first_name|raw}}', $context ) );
+	}
+
+	/**
 	 * Saved documents have a secret address and a readable name; old files are moved (#224).
 	 */
 	public function test_saved_files_cannot_be_guessed() {

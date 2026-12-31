@@ -115,7 +115,7 @@ class PGFW_Smart_Tag_Resolver_Form implements PGFW_Smart_Tag_Resolver {
 	private function images( $value ) {
 		$html = '';
 		foreach ( preg_split( '/[\r\n,]+(?=\s*(?:https?:|data:|\/\/))/', $value ) as $src ) {
-			$src = class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_image_source( $src ) : esc_url_raw( trim( $src ) );
+			$src = class_exists( 'PGFW_Builder_Fields' ) ? PGFW_Builder_Fields::sanitize_visitor_image( $src ) : '';
 			if ( '' !== $src ) {
 				$html .= '<img src="' . esc_attr( $src ) . '" alt="" style="max-width:100%;max-height:120px;" />';
 			}

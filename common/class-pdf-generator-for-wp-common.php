@@ -163,6 +163,13 @@ class Pdf_Generator_For_Wp_Common {
 		if ( ! $this->pgfw_current_user_can_access_post( $post_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to access this document.', 'pdf-generator-for-wp' ), '', array( 'response' => 403 ) );
 		}
+		// Same rules as the "Download PDF" button: member access, then the lead gate.
+		if ( class_exists( 'PGFW_Access' ) && ! PGFW_Access::can( $post_id ) ) {
+			PGFW_Access::deny( $post_id );
+		}
+		if ( class_exists( 'PGFW_Lead_Gate' ) && PGFW_Lead_Gate::required( 'download_button', $post_id ) ) {
+			wp_die( esc_html__( 'Please leave your details first to get this PDF.', 'pdf-generator-for-wp' ), '', array( 'response' => 403 ) );
+		}
 		if ( 'use_account_email' === $email ) {
 			$current_user = wp_get_current_user();
 			$email        = $current_user->user_email;
@@ -222,15 +229,15 @@ class Pdf_Generator_For_Wp_Common {
 			);
 		}
 		if ( 'preview' === $pgfw_generate_mode ) {
-			require_once $template;
+			$pgfw_renderer = pgfw_get_template_renderer( $template );
 		} elseif ( 'page' === get_post_type( $post_id ) ) {
 				$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_page_template . '.php';
 				$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_page_template, $post_id );
-				require_once $template_file_name;
+				$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		} else {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_post_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_post_template, $post_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		}
 		$general_settings_arr = get_option( 'pgfw_general_settings_save', array() );
 		$pdf_file_name        = array_key_exists( 'pgfw_general_pdf_file_name', $general_settings_arr ) ? $general_settings_arr['pgfw_general_pdf_file_name'] : 'post_name';
@@ -253,12 +260,12 @@ class Pdf_Generator_For_Wp_Common {
 			$html = '';
 			$html = apply_filters( 'wps_pgfw_add_cover_page_template_to_bulk_pdf', $html );
 			foreach ( $prod_id as $id ) {
-				$html .= return_ob_html( $id );
+				$html .= call_user_func( $pgfw_renderer, $id );
 			}
 		} else {
 			$html  = '';
 			$html  = apply_filters( 'wps_pgfw_add_cover_page_template_to_single_pdf', $html );
-			$html .= return_ob_html( $prod_id, $template_name );
+			$html .= call_user_func( $pgfw_renderer, $prod_id, $template_name );
 		}
 		$html        = str_replace( '[WORDPRESS_PDF]', '', $html );
 		$paper_sizes = array(
@@ -752,7 +759,6 @@ class Pdf_Generator_For_Wp_Common {
 	 */
 	public function wpg_invoice_name_for_file( $type, $order_id ) {
 		$invoice_name_option = get_option( 'wps_wpg_invoice_name' );
-		$invoice_id          = $this->wpg_invoice_number( $order_id );
 		if ( 'invoice' === $type ) {
 			if ( 'custom' === $invoice_name_option ) {
 				$custom_invoice_name = get_option( 'wps_wpg_custom_invoice_name' );
@@ -760,7 +766,7 @@ class Pdf_Generator_For_Wp_Common {
 			} elseif ( 'invoice_orderid' === $invoice_name_option ) {
 				$invoice_name = 'invoice_' . $order_id;
 			} elseif ( 'invoice_id' === $invoice_name_option ) {
-				$invoice_name = $invoice_id;
+				$invoice_name = $this->wpg_invoice_number( $order_id );
 			} else {
 				$invoice_name = $type . '_' . $order_id;
 			}
@@ -796,13 +802,15 @@ class Pdf_Generator_For_Wp_Common {
 		require_once PDF_GENERATOR_FOR_WP_DIR_PATH . 'package/lib/dompdf/vendor/autoload.php';
 		$pgfw_invoice_template            = get_option( 'wpg_invoice_template' );
 		$pgfw_generate_invoice_from_cache = get_option( 'wpg_generate_invoice_from_cache' );
-		$invoice_id                       = $this->wpg_invoice_number( $order_id );
+		$invoice_id                       = PGFW_Woo_Document_Number::for_document( $order_id, $type );
 		$invoice_name                     = $this->wpg_invoice_name_for_file( $type, $order_id );
 		$upload_dir                       = wp_upload_dir();
 		$path                             = PGFW_Woo_Documents::file_path( $invoice_name );
 		$file_url                         = PGFW_Woo_Documents::file_url( $path );
 
-		if ( ( 'yes' === $pgfw_generate_invoice_from_cache ) && file_exists( $path ) ) {
+		$pgfw_order                       = wc_get_order( $order_id );
+
+		if ( ( 'yes' === $pgfw_generate_invoice_from_cache ) && PGFW_Woo_Documents::is_own_file( $pgfw_order, $type, $path ) ) {
 			if ( 'download_locally' === $action ) {
 				$this->wpg_download_already_existing_invoice_file( $path );
 			} elseif ( 'download_on_server' === $action ) {
@@ -829,8 +837,11 @@ class Pdf_Generator_For_Wp_Common {
 
 			// Webp Image Start Fixes ///////////////////////////////////////////////////////////
 			// Load HTML content into DOMDocument.
-			$dom = new DOMDocument();
+			$dom    = new DOMDocument();
+			$errors = libxml_use_internal_errors( true ); // The invoice designs repeat IDs: no warnings in the log.
 			$dom->loadHTML( $html );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $errors );
 
 			// Find all img tags.
 			$imgs = $dom->getElementsByTagName( 'img' );
@@ -894,6 +905,9 @@ class Pdf_Generator_For_Wp_Common {
 				if ( ! file_exists( $path ) ) {
 					@file_put_contents( $path, $output ); // phpcs:ignore
 				}
+				if ( $pgfw_order instanceof WC_Order && is_file( $path ) ) {
+					PGFW_Woo_Documents::remember_file( $pgfw_order, $type, $path );
+				}
 				if ( 'invoice' === $type ) {
 					do_action( 'mwb_wpg_upload_invoice_in_storage', $path, $file_url, $order_id, $invoice_name );
 				}
@@ -910,6 +924,9 @@ class Pdf_Generator_For_Wp_Common {
 				}
 				if ( ! file_exists( $path ) ) {
 					@file_put_contents( $path, $output ); // phpcs:ignore
+				}
+				if ( $pgfw_order instanceof WC_Order && is_file( $path ) ) {
+					PGFW_Woo_Documents::remember_file( $pgfw_order, $type, $path );
 				}
 				if ( 'invoice' === $type ) {
 					do_action( 'mwb_wpg_upload_invoice_in_storage', $path, $file_url, $order_id, $invoice_name );
@@ -1114,11 +1131,11 @@ class Pdf_Generator_For_Wp_Common {
 		if ( 'page' === get_post_type( $prod_id ) ) {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_page_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_page_template, $prod_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		} else {
 			$template_file_name = PDF_GENERATOR_FOR_WP_DIR_PATH . 'admin/partials/pdf_templates/pdf-generator-for-wp-admin-' . $pgfw_body_post_template . '.php';
 			$template_file_name = apply_filters( 'pgfw_load_templates_for_pdf_html', $template_file_name, $pgfw_body_post_template, $prod_id );
-			require_once $template_file_name;
+			$pgfw_renderer = pgfw_get_template_renderer( $template_file_name );
 		}
 
 		$post                 = get_post( $prod_id );
@@ -1133,7 +1150,7 @@ class Pdf_Generator_For_Wp_Common {
 
 		$html  = '';
 		$html  .= apply_filters( 'wps_pgfw_add_cover_page_template_to_single_pdf', $html );
-		$html .= return_ob_html( $prod_id, $template = '' );
+		$html .= call_user_func( $pgfw_renderer, $prod_id, '' );
 
 		$pdf_engine = pgfw_get_engine( array( 'remote' => true ) );
 

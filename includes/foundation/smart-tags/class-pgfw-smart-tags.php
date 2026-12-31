@@ -152,10 +152,52 @@ class PGFW_Smart_Tags {
 				if ( null === $value && ! self::has_modifier( $modifiers, 'default' ) ) {
 					return $match[0];
 				}
+				if ( self::is_user_input( $resolver, $group, $key ) ) {
+					// Text typed by customers and visitors is always escaped: never honour "|raw" for it.
+					$modifiers = array_filter(
+						$modifiers,
+						function ( $modifier ) {
+							return 'raw' !== $modifier[0];
+						}
+					);
+				}
 				return self::apply_modifiers( $value, $modifiers, $resolver->is_html( $key ) );
 			},
 			$text
 		);
+	}
+
+	/**
+	 * Whether a tag's value may hold text typed by a customer or visitor (order, customer, form, ...).
+	 *
+	 * @param PGFW_Smart_Tag_Resolver $resolver Resolver.
+	 * @param string                  $group    Group.
+	 * @param string                  $key      Key.
+	 * @return bool
+	 */
+	private static function is_user_input( $resolver, $group, $key ) {
+		$is = in_array( $group, array( 'order', 'customer', 'refund', 'items', 'form', 'user' ), true ) && ! $resolver->is_html( $key );
+
+		/**
+		 * Filter whether a smart tag holds text typed by customers or visitors. Such values are always
+		 * escaped, also with the |raw modifier.
+		 *
+		 * @since 1.7.0
+		 * @param bool   $is    User input.
+		 * @param string $group Group.
+		 * @param string $key   Key.
+		 */
+		return (bool) apply_filters( 'pgfw_smart_tag_is_user_input', $is, $group, $key );
+	}
+
+	/**
+	 * Text to place in a template that is parsed later: escaped, and "{{...}}" in it stays plain text.
+	 *
+	 * @param string $text Text (e.g. a customer note).
+	 * @return string HTML.
+	 */
+	public static function escape_text( $text ) {
+		return str_replace( array( '{', '}' ), array( '&#123;', '&#125;' ), esc_html( (string) $text ) );
 	}
 
 	/**

@@ -42,6 +42,8 @@ class PGFW_Layout {
 		add_shortcode( 'pgfw_toc', array( __CLASS__, 'shortcode_toc' ) );
 		add_action( 'init', array( __CLASS__, 'register_blocks' ) );
 		add_filter( 'pgfw_engine_html', array( __CLASS__, 'prepare_html' ), 20, 2 );
+		// Last: before_render() loads this HTML again, so it must have the changes of all other filters (watermark).
+		add_filter( 'pgfw_engine_html', array( __CLASS__, 'keep_html' ), PHP_INT_MAX, 2 );
 		add_action( 'pgfw_before_render', array( __CLASS__, 'before_render' ), 5 );
 		add_filter( 'pgfw_engine_output', array( __CLASS__, 'add_bookmarks' ), 10, 2 );
 		add_filter( 'pgfw_settings_body_fields_html_arr_filter_hook', array( __CLASS__, 'body_fields' ) );
@@ -290,7 +292,22 @@ class PGFW_Layout {
 		} else {
 			$html = $toc_html . $html;
 		}
-		self::$state[ spl_object_id( $engine ) ]['html'] = $html;
+		return $html; // With page number tokens; see keep_html().
+	}
+
+	/**
+	 * Keep the final HTML (all filters applied) for the page numbers, and fill in temporary numbers.
+	 *
+	 * @param string                $html   HTML.
+	 * @param PGFW_Engine_Interface $engine Engine.
+	 * @return string
+	 */
+	public static function keep_html( $html, $engine = null ) {
+		$key = is_object( $engine ) ? spl_object_id( $engine ) : 0;
+		if ( empty( self::$state[ $key ]['toc'] ) ) {
+			return $html;
+		}
+		self::$state[ $key ]['html'] = (string) $html;
 		return self::fill_numbers( $html, array() );
 	}
 
